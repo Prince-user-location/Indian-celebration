@@ -1,0 +1,77 @@
+/* ========================================= */
+/* KEEP SHOPPING (Amazon "Get GTA ready"     */
+/* jaisa): poora card image se bhara, upar   */
+/* bada bold text                            */
+/* style.css ke baad load karo               */
+/* ========================================= */
+
+.keep-shopping-scroll {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    padding: 8px 14px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+.keep-shopping-scroll::-webkit-scrollbar { display: none; }
+
+.keep-shopping-card {
+    position: relative;
+    flex: none;
+    width: 166px;
+    height: 222px;
+    overflow: hidden;
+    border: none;
+    border-radius: 20px;
+    background: #e6e9ec;
+    box-shadow: none;
+    cursor: pointer;
+    transition: transform 0.15s;
+}
+.keep-shopping-card:active { transform: scale(0.97); }
+
+/* Image poore card ko bhar de */
+.keep-shopping-card .ks-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    margin: 0;
+    display: block;
+    object-fit: cover;
+    object-position: center 30%;
+    z-index: 0;
+}
+
+/* Text ke peeche halka scrim: text hamesha padha ja sake */
+.keep-shopping-card::after {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; top: 0;
+    height: 58%;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(to bottom, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0));
+}
+.keep-shopping-card.k-dark::after {
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0));
+}
+
+/* Bada typography text (3 line ke baad ... ) */
+.keep-shopping-card .ks-title {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    z-index: 2;
+    padding: 14px 14px 0;
+    font-size: 21px;
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.7px;
+    color: #0f1111;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.keep-shopping-card.k-dark .ks-title { color: #ffffff; }

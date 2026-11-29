@@ -7,6 +7,202 @@ let currentUser = JSON.parse(localStorage.getItem('currentUser')) || null;
 let wishlist = [];
 const defaultBanner = "https://images.unsplash.com/photo-1605810230434-7631ac76ec81?w=800";
 
+
+/* ==========================================================
+   BIG TYPOGRAPHY BANNERS (Amazon: "Priceless security. Free of charge.")
+   [text] = highlight hota hai, \n = nayi line.
+   Admin settings me appSettings.typoBanners (array) aaye to wahi use hoga.
+   ========================================================== */
+const TYPO_DEFAULTS = [
+    { headline: "Festival [dhamaka.]\nFree delivery.", tagline: "Indian Celebration does [that.]", category: "festival", highlight: "#2dff4f" },
+    { headline: "Style that [stands out.]\nPrices that don't.", tagline: "Fashion does [that.]", category: "man_fashion", highlight: "#2dff4f" },
+    { headline: "Daily needs. [Sorted.]\nSavings. Guaranteed.", tagline: "Grocery does [that.]", category: "daily_uses", highlight: "#2dff4f" }
+];
+
+function typoMarkup(str) {
+    return String(str || '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/\n/g, '<br>')
+        .replace(/\[(.+?)\]/g, '<mark>$1</mark>');
+}
+
+
+/* ==========================================================
+   TYPO BANNER: product ko image se "nikaal kar" (background hata kar) lagana
+   - Plain / studio background wali photo me auto cutout
+   - Poster jaisi busy image me auto cutout fail hoga -> doosra product try hota hai
+   - Perfect result ke liye cfg.cutoutUrl me transparent PNG do
+   ========================================================== */
+function getTypoConfigs() {
+    return (Array.isArray(appSettings.typoBanners) && appSettings.typoBanners.length) ? appSettings.typoBanners : TYPO_DEFAULTS;
+}
+
+// px = RGBA pixels. Background transparent kar deta hai. Bounding box return karta hai, ya null (cutout acchha nahi)
+function computeCutoutMask(px, w, h) {
+    const N = w * h;
+    const ring = [];
+    for (let x = 0; x < w; x++) { ring.push(x); ring.push((h - 1) * w + x); }
+    for (let y = 0; y < h; y++) { ring.push(y * w); ring.push(y * w + (w - 1)); }
+
+    // Background ka rang: upar ki line + left/right kinare (neeche wale 15% me product ke paer ho sakte hain)
+    const ref = [];
+    for (let x = 0; x < w; x++) ref.push(x);
+    const refRows = Math.round(h * 0.85);
+    for (let y = 0; y < refRows; y++) { ref.push(y * w); ref.push(y * w + (w - 1)); }
+    let r = 0, g = 0, b = 0;
+    ref.forEach(p => { const i = p * 4; r += px[i]; g += px[i + 1]; b += px[i + 2]; });
+    r /= ref.length; g /= ref.length; b /= ref.length;
+
+    let dev = 0;
+    ref.forEach(p => { const i = p * 4; dev += (Math.abs(px[i] - r) + Math.abs(px[i + 1] - g) + Math.abs(px[i + 2] - b)) / 3; });
+    dev /= ref.length;
+    if (dev > 28) return null;   // background plain nahi hai (poster / busy photo)
+
+    const distMean = p => { const i = p * 4; return Math.max(Math.abs(px[i] - r), Math.abs(px[i + 1] - g), Math.abs(px[i + 2] - b)); };
+    const distPix = (p, q) => { const i = p * 4, j = q * 4; return Math.max(Math.abs(px[i] - px[j]), Math.abs(px[i + 1] - px[j + 1]), Math.abs(px[i + 2] - px[j + 2])); };
+
+    const STEP = 16, BIG = 70;
+    const bg = new Uint8Array(N);
+    const stack = new Int32Array(N);
+    let sp = 0;
+    ring.forEach(p => { if (!bg[p] && distMean(p) <= 40) { bg[p] = 1; stack[sp++] = p; } });
+    while (sp > 0) {
+        const p = stack[--sp];
+        const x = p % w, y = (p - x) / w;
+        const nb = [];
+        if (x > 0) nb.push(p - 1);
+        if (x < w - 1) nb.push(p + 1);
+        if (y > 0) nb.push(p - w);
+        if (y < h - 1) nb.push(p + w);
+        for (let k = 0; k < nb.length; k++) {
+            const q = nb[k];
+            if (!bg[q] && distMean(q) <= BIG && distPix(p, q) <= STEP) { bg[q] = 1; stack[sp++] = q; }
+        }
+    }
+
+    let bgCount = 0;
+    for (let p = 0; p < N; p++) bgCount += bg[p];
+    const frac = bgCount / N;
+    if (frac < 0.15 || frac > 0.88) return null;   // ya kuch hata hi nahi, ya product bhi gayab
+
+    // Kinaare ka halo hatao + edge halka soft
+    const bg2 = bg.slice();
+    const isBgNb = (arr, p) => {
+        const x = p % w, y = (p - x) / w;
+        return (x > 0 && arr[p - 1]) || (x < w - 1 && arr[p + 1]) || (y > 0 && arr[p - w]) || (y < h - 1 && arr[p + w]);
+    };
+    for (let p = 0; p < N; p++) {
+        if (!bg[p] && isBgNb(bg, p) && distMean(p) <= 60) bg2[p] = 1;
+    }
+    let minX = w, minY = h, maxX = -1, maxY = -1, keep = 0;
+    for (let p = 0; p < N; p++) {
+        const i = p * 4;
+        if (bg2[p]) { px[i + 3] = 0; continue; }
+        if (isBgNb(bg2, p)) px[i + 3] = 170;
+        const x = p % w, y = (p - x) / w;
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+        keep++;
+    }
+    if (keep / N < 0.12 || maxX < 0) return null;
+    return { minX, minY, maxX, maxY };
+}
+
+function loadImageCors(url) {
+    return new Promise(resolve => {
+        const im = new Image();
+        im.crossOrigin = 'anonymous';
+        im.onload = () => resolve(im);
+        im.onerror = () => resolve(null);
+        im.src = url;
+    });
+}
+
+const cutoutCache = {};
+async function makeCutout(url) {
+    if (!url) return null;
+    if (url in cutoutCache) return cutoutCache[url];
+    let result = null;
+    try {
+        const im = await loadImageCors(url);
+        if (im && im.naturalWidth > 0) {
+            const MAX = 420;
+            const scale = Math.min(1, MAX / Math.max(im.naturalWidth, im.naturalHeight));
+            const w = Math.max(4, Math.round(im.naturalWidth * scale));
+            const h = Math.max(4, Math.round(im.naturalHeight * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(im, 0, 0, w, h);
+            const data = ctx.getImageData(0, 0, w, h);   // cross-origin hua to yahan error -> catch
+            const box = computeCutoutMask(data.data, w, h);
+            if (box) {
+                ctx.putImageData(data, 0, 0);
+                const pad = 4;
+                const sx = Math.max(0, box.minX - pad), sy = Math.max(0, box.minY - pad);
+                const sw = Math.min(w - sx, box.maxX - box.minX + 1 + pad * 2);
+                const sh = Math.min(h - sy, box.maxY - box.minY + 1 + pad * 2);
+                const out = document.createElement('canvas');
+                out.width = sw; out.height = sh;
+                out.getContext('2d').drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+                result = { url: out.toDataURL('image/png') };
+            }
+        }
+    } catch (e) {
+        result = null;
+    }
+    cutoutCache[url] = result;
+    return result;
+}
+
+async function applyTypoCutouts() {
+    const els = Array.from(document.querySelectorAll('.typo-banner'));
+    if (!els.length) return;
+    const cfgs = getTypoConfigs();
+    const used = new Set();
+
+    for (const el of els) {
+        const cfg = cfgs[Number(el.dataset.idx)];
+        const img = el.querySelector('.typo-img');
+        if (!cfg || !img) continue;
+
+        // Transparent PNG pehle se diya hai
+        if (cfg.cutoutUrl) {
+            img.classList.remove('typo-pending');
+            img.classList.add('cutout');
+            continue;
+        }
+
+        let candidates = [];
+        if (cfg.imageUrl) {
+            candidates.push({ url: cfg.imageUrl, prod: allProducts.find(p => p._id === cfg.productId) || null });
+        } else {
+            const first = cfg.productId
+                ? allProducts.filter(p => p._id === cfg.productId)
+                : allProducts.filter(p => p.category === cfg.category);
+            const rest = allProducts.filter(p => !first.includes(p));
+            candidates = first.concat(rest)
+                .filter(p => p.imageUrl && p.mediaType !== 'video' && !used.has(p._id))
+                .slice(0, 10)
+                .map(p => ({ url: p.imageUrl, prod: p }));
+        }
+
+        for (const c of candidates) {
+            const out = await makeCutout(c.url);
+            if (out) {
+                img.src = out.url;
+                img.classList.add('cutout');
+                if (c.prod) {
+                    used.add(c.prod._id);
+                    el.setAttribute('onclick', `openProductPage('${c.prod._id}')`);
+                }
+                break;
+            }
+        }
+        img.classList.remove('typo-pending');   // cutout na mile to original image hi dikhegi
+    }
+}
+
 /* ==========================================================
    BANNER COLOR -> HEADER GRADIENT
    ========================================================== */
@@ -93,6 +289,50 @@ async function setBannerColor(source) {
     } catch (e) {
         applyBannerColor(DEFAULT_BANNER_COLOR);
     }
+}
+
+
+/* ==========================================================
+   KEEP SHOPPING: image ke upar wale hisse ki brightness dekh kar
+   text white ya dark rakhta hai (Amazon jaisa full-bleed card)
+   ========================================================== */
+const topToneCache = {};
+
+function getTopTone(url) {
+    if (!url) return Promise.resolve(null);
+    if (url in topToneCache) return Promise.resolve(topToneCache[url]);
+    return new Promise(resolve => {
+        const probe = new Image();
+        probe.crossOrigin = 'anonymous';
+        probe.onload = () => {
+            try {
+                const w = 32, h = 32;
+                const canvas = document.createElement('canvas');
+                canvas.width = w; canvas.height = h;
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                ctx.drawImage(probe, 0, 0, w, h);
+                const d = ctx.getImageData(0, 0, w, Math.round(h * 0.4)).data;   // upar ka 40%
+                let sum = 0, n = 0;
+                for (let i = 0; i < d.length; i += 4) { sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
+                topToneCache[url] = { dark: (sum / n) < 125 };
+            } catch (e) {
+                topToneCache[url] = null;   // cross-origin: default (halka scrim + dark text) chalega
+            }
+            resolve(topToneCache[url]);
+        };
+        probe.onerror = () => { topToneCache[url] = null; resolve(null); };
+        probe.src = url;
+    });
+}
+
+function applyKeepShoppingColors() {
+    document.querySelectorAll('.keep-shopping-card').forEach(card => {
+        const img = card.querySelector('.ks-img');
+        if (!img) return;
+        getTopTone(img.currentSrc || img.src).then(t => {
+            if (t && t.dark) card.classList.add('k-dark');
+        });
+    });
 }
 
 /* ==========================================================
@@ -315,6 +555,26 @@ function renderHomePage(products) {
         `;
     }
 
+
+    function createTypoBanner(i) {
+        const cfg = getTypoConfigs()[i];
+        if (!cfg) return '';
+        let prod = cfg.productId ? products.find(p => p._id === cfg.productId) : null;
+        if (!prod && cfg.category) prod = products.find(p => p.category === cfg.category);
+        if (!prod) prod = products[i] || null;
+        const img = cfg.cutoutUrl || cfg.imageUrl || (prod && prod.mediaType !== 'video' ? prod.imageUrl : '');
+        const click = prod ? `onclick="openProductPage('${prod._id}')"` : '';
+        const hl = /^#[0-9a-f]{3,8}$/i.test(cfg.highlight || '') ? cfg.highlight : '#2dff4f';
+        const imgClass = cfg.cutoutUrl ? 'typo-img cutout' : 'typo-img typo-pending';
+        return `
+            <div class="typo-banner" data-idx="${i}" ${click} style="--hl:${hl}">
+                <h2 class="typo-headline">${typoMarkup(cfg.headline)}</h2>
+                ${cfg.tagline ? `<p class="typo-tagline">${typoMarkup(cfg.tagline)}</p>` : ''}
+                ${img ? `<img class="${imgClass}" src="${img}" loading="lazy" onerror="this.style.display='none'">` : ''}
+            </div>
+        `;
+    }
+
     const homeProducts = products.filter(p => p.category !== 'minutes' && p.category !== 'value365');
 
     html += `<div class="grid">`;
@@ -375,11 +635,8 @@ function renderHomePage(products) {
                 <div class="keep-shopping-scroll">
                     ${keepProducts.map(p => `
                         <div class="keep-shopping-card" onclick="openProductPage('${p._id}')">
-                            <div class="keep-shopping-card-title">
-                                Keep shopping for<br>
-                                <span style="font-size:12px; font-weight:500; color:#565959; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; width:100%;">${p.name}</span>
-                            </div>
-                            <img src="${p.imageUrl}" class="keep-shopping-card-img" onerror="this.src='${defaultBanner}'">
+                            <img src="${p.imageUrl}" class="ks-img" loading="lazy" onerror="this.src='${defaultBanner}'">
+                            <div class="ks-title">Keep shopping for ${p.name}</div>
                         </div>
                     `).join('')}
                 </div>
@@ -390,6 +647,7 @@ function renderHomePage(products) {
     // Aage ke sections
     if (typeof getAmazonAutoHTML === 'function') { html += getAmazonAutoHTML(products); }
     html += createVerticalHalfBanner(0, 3000);
+    html += createTypoBanner(0);
 
     html += createCategorySection("Boy Fashion", "boy_fashion");
     html += createCategorySection("Children Fashion", "children_fashion");
@@ -397,12 +655,14 @@ function renderHomePage(products) {
     html += createCategorySection("Women's Clothes", "clothes");
 
     html += createVerticalHalfBanner(1, 4500);
+    html += createTypoBanner(1);
 
     html += createCategorySection("Buy for Electronics", "electronics");
     html += createCategorySection("Our Festival", "festival");
     html += createCategorySection("Grocery Essentials", "minutes");
 
     html += createVerticalHalfBanner(2, 6000);
+    html += createTypoBanner(2);
     html += createCategorySection("Daily Uses", "daily_uses");
 
     if (homeProducts.length > 10) {
@@ -413,6 +673,8 @@ function renderHomePage(products) {
     }
 
     container.innerHTML = html;
+    applyKeepShoppingColors();
+    applyTypoCutouts().catch(() => document.querySelectorAll('.typo-pending').forEach(el => el.classList.remove('typo-pending')));
     startIndividualTimers();
 }
 
@@ -505,13 +767,7 @@ function generateCardHtml(p, isBestSeller) {
         mediaHtml = `<img src="${p.imageUrl}" class="card-img" loading="lazy" onerror="this.src='${defaultBanner}'">`;
     }
 
-    let actionButtons = `
-        <button class="btn-add-meesho" onclick="event.stopPropagation(); addToCart('${p._id}')">Add</button>
-        <button class="btn-buy-meesho" onclick="event.stopPropagation(); buyNowDirect('${p._id}')">Buy Now</button>
-    `;
-    if (p.stock <= 0) {
-        actionButtons = `<button class="btn-add-meesho" style="background:#ccc; cursor:not-allowed; width:100%;">Out of Stock</button>`;
-    }
+    const stockLabel = p.stock <= 0 ? '<div class="oos-label">Out of stock</div>' : '';
 
     // Discount ya old price tabhi dikhao jab sach me discount ho
     const priceExtra = discount > 0
@@ -529,7 +785,7 @@ function generateCardHtml(p, isBestSeller) {
                 <div class="card-title">${p.name}</div>
                 <div class="rating-row"><div class="rating">${rating} <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg></div><span class="review-count">(${reviews})</span></div>
                 <div class="price-row"><span class="price">₹${p.price}</span>${priceExtra}</div>
-                <div class="card-btn-group">${actionButtons}</div>
+                ${stockLabel}
             </div>
         </div>
     `;

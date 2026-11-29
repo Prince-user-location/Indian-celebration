@@ -1,0 +1,78 @@
+/* ========================================= */
+/* BIG TYPOGRAPHY BANNER (Amazon Mac wala)   */
+/* white bg, bada bold text, neon highlight, */
+/* image neeche-right me kinare se kati hui  */
+/* style.css ke baad load karo               */
+/* ========================================= */
+
+.typo-banner {
+    position: relative;
+    overflow: hidden;
+    margin: 14px 0;
+    padding: 24px 18px 0;
+    cursor: pointer;
+    background: #ffffff;
+    border-top: 2px solid #d5d9d9;
+    border-bottom: 2px solid #d5d9d9;
+}
+
+.typo-headline {
+    font-size: clamp(32px, 10vw, 44px);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -1.2px;
+    color: #0f1111;
+}
+
+.typo-tagline {
+    margin-top: 22px;
+    font-size: clamp(26px, 8vw, 34px);
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: -0.9px;
+    color: #0f1111;
+}
+
+.typo-banner mark {
+    background: var(--hl, #2dff4f);
+    color: #0f1111;
+    padding: 0 5px;
+    margin: 0 -2px;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}
+
+/* Image: right aur neeche ke kinare tak jati hai (cut-off), sirf upar-left corner gol */
+.typo-img {
+    display: block;
+    width: 78%;
+    aspect-ratio: 1 / 0.82;
+    margin: 26px -18px 0 auto;
+    object-fit: cover;
+    object-position: center;
+    border-radius: 16px 0 0 0;
+}
+
+/* ========================================= */
+/* CUTOUT: sirf product (background hata hua) */
+/* Amazon ke "Mac" jaisa: neeche-right me,    */
+/* thoda kinare se kata hua                   */
+/* ========================================= */
+
+/* cutout ban rahi ho tab tak jagah reserve (page jump na kare) */
+.typo-img.typo-pending {
+    visibility: hidden;
+    height: 230px;
+}
+
+.typo-img.cutout {
+    width: auto;
+    max-width: 66%;
+    height: 240px;
+    aspect-ratio: auto;
+    margin: 18px -4px -10px auto;     /* neeche aur right se thoda kata hua */
+    object-fit: contain;
+    object-position: bottom right;
+    border-radius: 0;
+    filter: drop-shadow(0 10px 14px rgba(15, 17, 17, 0.28));
+}
