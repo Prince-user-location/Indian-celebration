@@ -1,0 +1,108 @@
+/* ========================================= */
+/* PRODUCT PAGE - LAYOUT (Amazon style)      */
+/* style.css aur product-extras.css ke baad  */
+/* ========================================= */
+
+:root { --pdp-header-h: 62px; }
+
+/* Home ka header glow is page par nahi chahiye */
+body::before { content: none; }
+body { background: #eef0f3; padding-bottom: 100px; }
+
+/* ----- Header: back + search (rang product image se) ----- */
+.pdp-header {
+    --pdp-tint: #f2d9b2;
+    position: sticky;
+    top: 0;
+    z-index: 960;
+    height: var(--pdp-header-h);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px 0 10px;
+    background: var(--pdp-tint);
+    transition: background 0.5s;
+}
+.pdp-back { flex: none; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: none; background: none; cursor: pointer; padding: 0; }
+.pdp-back svg { width: 26px; height: 26px; fill: #0f1111; }
+.pdp-search { flex: 1; min-width: 0; }
+.pdp-search .amazon-search-wrapper { padding: 0; }
+.pdp-search .amazon-search-box { padding: 9px 14px; }
+.pdp-search svg.action-icon { width: 22px; height: 22px; margin-left: 12px; flex: none; fill: #333; background: none; box-shadow: none; border-radius: 0; }
+.pdp-fallback-search { background: #fff; border: 1.5px solid #565959; border-radius: 30px; padding: 11px 16px; font-size: 15px; color: #767676; }
+
+/* ----- Gallery ----- */
+.pdp-gallery { background: #fff; padding: 14px 14px 12px; display: flex; flex-direction: column; align-items: center; }
+.main-image-container { position: relative; width: 100%; height: 340px; display: flex; justify-content: center; align-items: center; }
+.main-image-container img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.floating-actions { position: absolute; top: 0; right: 0; display: flex; flex-direction: column; gap: 10px; }
+/* Sirf gallery ke floating buttons (search bar ke mic/scan icons se na takraye) */
+.floating-actions .action-icon { width: 42px; height: 42px; background: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); cursor: pointer; margin: 0; }
+.floating-actions .action-icon svg { width: 20px; height: 20px; fill: none; stroke: #333; stroke-width: 2; }
+
+.thumbnail-container { display: flex; gap: 10px; margin-top: 14px; overflow-x: auto; width: 100%; justify-content: center; scrollbar-width: none; }
+.thumbnail-container::-webkit-scrollbar { display: none; }
+.thumb-img { width: 54px; height: 54px; object-fit: contain; border: 2px solid transparent; border-radius: 10px; cursor: pointer; padding: 2px; background: #f5f6f7; flex: none; }
+.thumb-img.active { border-color: var(--accent, #e47911); }
+
+/* ----- Title block ----- */
+.pdp-info { background: #fff; padding: 4px 14px 16px; }
+.pdp-brandlink { font-size: 16px; color: #007185; margin-bottom: 6px; }
+.pdp-title { font-size: 23px; font-weight: 500; line-height: 1.28; letter-spacing: -0.5px; color: #0f1111; margin-bottom: 10px; }
+.pdp-rate-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pdp-rate-num { font-size: 17px; color: #0f1111; }
+.pdp-stars { color: #f08804; font-size: 20px; letter-spacing: 1px; }
+.pdp-rate-count { font-size: 16px; color: #007185; }
+
+/* ----- Accordions (Additional details / How to use) ----- */
+.pdp-acc { background: #fff; border-top: 2px solid #e3e6e6; }
+.pdp-acc-head { width: 100%; display: flex; justify-content: space-between; align-items: center; background: none; border: none; padding: 18px 14px; font-size: 25px; font-weight: 800; letter-spacing: -0.9px; color: #0f1111; text-align: left; cursor: pointer; }
+.pdp-chev { transition: transform 0.25s; flex: none; }
+.pdp-acc:not(.open) .pdp-chev { transform: rotate(180deg); }
+.pdp-acc-body { display: none; padding: 0 14px 18px; }
+.pdp-acc.open .pdp-acc-body { display: block; }
+
+.pdp-chips { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; margin-bottom: 14px; padding: 2px; }
+.pdp-chips::-webkit-scrollbar { display: none; }
+.pdp-chip { flex: none; background: #fff; border: 1px solid #8d9096; border-radius: 12px; padding: 12px 18px; font-size: 19px; font-weight: 500; color: #0f1111; cursor: pointer; }
+.pdp-chip.active { background: #eaf4fb; border: 3px solid #1b66c9; padding: 10px 16px; font-weight: 700; }
+
+.pdp-panel { display: none; }
+.pdp-panel.active { display: block; }
+
+.pdp-table { width: 100%; border-collapse: collapse; }
+.pdp-table tr { border-top: 1px solid #d5d9d9; }
+.pdp-table td { padding: 12px 4px; font-size: 20px; line-height: 1.3; color: #0f1111; vertical-align: top; }
+.pdp-table td:first-child { width: 42%; font-weight: 700; color: #565959; padding-right: 12px; }
+.pdp-table.collapsed tr:nth-child(n+6) { display: none; }
+
+.pdp-about { margin: 0; padding-left: 22px; }
+.pdp-about li { font-size: 19px; line-height: 1.4; margin-bottom: 10px; color: #0f1111; }
+.pdp-how-text { font-size: 20px; line-height: 1.45; color: #565959; white-space: pre-line; }
+
+/* ----- From the brand ----- */
+.pdp-brand { background: #fff; border-top: 2px solid #e3e6e6; padding: 18px 14px 22px; }
+.pdp-brand-h { margin-bottom: 14px; }
+.pdp-brand-tabs { display: flex; gap: 30px; background: #2f2f30; padding: 0 22px; }
+.pdp-brand-tab { background: none; border: none; border-bottom: 3px solid transparent; color: #fff; font-size: 21px; font-weight: 700; padding: 18px 0 14px; cursor: pointer; letter-spacing: -0.3px; }
+.pdp-brand-tab.active { border-bottom-color: #fff; }
+.pdp-brand-panel { display: none; }
+.pdp-brand-panel.active { display: block; }
+.pdp-brand-panel img { display: block; width: 100%; height: auto; }
+.pdp-brand-panel .pdp-how-text { padding: 18px 4px; }
+
+/* ----- Reviews ----- */
+#reviews { background: #fff; border-top: 2px solid #e3e6e6; padding: 18px 14px; }
+.pdp-review { border-top: 1px solid #e3e6e6; padding: 14px 0; }
+.pdp-review-user { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+.pdp-verified { color: #007600; display: inline-flex; vertical-align: -2px; }
+.pdp-verified svg { width: 16px; height: 16px; stroke: #007600; fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.pdp-review-text { font-size: 18px; line-height: 1.4; color: #0f1111; margin-top: 4px; }
+.pdp-empty { font-size: 18px; color: #565959; padding: 6px 0 4px; }
+
+/* ----- Purane variation / discover sections ke spacing ----- */
+#variationsSection, #discoverSection { border-top: 2px solid #e3e6e6; }
+
+/* ----- Neeche: home jaisa content (Black Friday, Deals, All products) ----- */
+#dynamicContent { padding-top: 6px; }
+#dynamicContent .section-title { font-size: 26px; font-weight: 800; letter-spacing: -0.9px; padding: 22px 14px 8px; }
