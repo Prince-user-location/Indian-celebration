@@ -26,35 +26,17 @@
         soldBy: 'Indian Celebration',
         packaging: 'Ships in product packaging',
         giftOptions: 'Available at checkout',
-        trust: [                              // icon: truck | cod | lock | support | return | shield | check
-            { icon: 'truck', text: 'Free Delivery' },
-            { icon: 'cod', text: 'Pay on Delivery' },
-            { icon: 'lock', text: 'Secure Payment' },
-            { icon: 'support', text: 'Customer Support' }
+        trust: [                              // sirf wahi rakho jo sach me dete ho
+            { icon: '🚚', text: 'Free Delivery' },
+            { icon: '💵', text: 'Pay on Delivery' },
+            { icon: '🔒', text: 'Secure Payment' },
+            { icon: '🎧', text: 'Customer Support' }
         ],
         offers: null,                         // [{title, highlight, sub, note}] se apne offers do
         stickyBar: true,
-        demoRatings: true,                    // true = jin products ki asli rating nahi hai unke liye demo stars dikhao; false = chhupa do
         cartKey: 'diwali_cart'
     };
     const CFG = Object.assign({}, DEFAULTS, window.PA_CONFIG || {});
-
-    /* ---------- SVG icons (emoji nahi) ---------- */
-    const SVG = (inner, cls) => `<svg class="${cls || 'pa-ic'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
-    const ICONS = {
-        truck: SVG('<path d="M1.5 6h12v10h-12z"/><path d="M13.5 9h4l3.5 3.5V16h-7.5z"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>'),
-        cod: SVG('<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 9.5v.01M18 14.5v.01"/>'),
-        lock: SVG('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
-        support: SVG('<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2.5" y="14" width="4" height="6" rx="1.5"/><rect x="17.5" y="14" width="4" height="6" rx="1.5"/><path d="M20 20c0 1.6-2 2-5 2"/>'),
-        return: SVG('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>'),
-        shield: SVG('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
-        check: SVG('<path d="M5 12l5 5 9-10"/>')
-    };
-    const PIN = SVG('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', 'pa-pin');
-    const CHECK_SM = SVG('<path d="M5 12l5 5 9-10"/>', 'pa-chk');
-    const FLAG = SVG('<path d="M5 21V4"/><path d="M5 4h12l-2 4 2 4H5"/>', 'pa-flag');
-    const CHEV_DOWN = SVG('<path d="M6 9l6 6 6-6"/>', 'pa-chev-d');
-    const ARROW_UP = SVG('<path d="M12 19V5"/><path d="M5 12l7-7 7 7"/>', 'pa-up-ic');
 
     /* ---------- helpers ---------- */
     const esc = s => String(s == null ? '' : s)
@@ -64,10 +46,8 @@
     const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-    function statsFor(p) {       // asli rating (p.rating / p.reviewCount) pehle; warna demo (agar on ho)
-        if (p.rating) return { rating: Number(p.rating), reviews: Number(p.reviewCount || p.reviews || 0) || null };
-        if (!CFG.demoRatings) return null;
-        const h = hash(String(p._id));
+    function fakeStats(id) {   // har product ke liye hamesha same rating/reviews
+        const h = hash(String(id));
         return { rating: (3.8 + (h % 9) / 10), reviews: 40 + (h % 4800) };
     }
     function stars(r) {
@@ -120,7 +100,7 @@
                 ${off > 0 ? `<div class="pa-mrp">M.R.P.: <s>₹${rupee(old)}</s></div>` : ''}
                 ${showCb ? `
                     <p class="pa-upi">Pay <s>₹${rupee(p.price)}.00</s> <b class="pa-red">₹${rupee(p.price - cb)}.00</b> (₹${cb} cashback) for this order with UPI.</p>` : ''}
-                <div class="pa-fulfilled">${CHECK_SM} ${esc(CFG.brand)} Fulfilled</div>
+                <div class="pa-fulfilled"><span>✔</span> ${esc(CFG.brand)} Fulfilled</div>
                 <div class="pa-tax">Inclusive of all taxes</div>
             </div>`;
     }
@@ -179,7 +159,7 @@
         return `
             <div class="pa-section pa-buy">
                 <p class="pa-delivery">FREE delivery <b>${deliveryDateText()}</b>. ${esc(CFG.deliveryNote)} Order within <span class="pa-green" id="pa-countdown">${countdownText()}</span>. <a class="pa-link" href="help.html">Details</a></p>
-                <a class="pa-deliver-to" href="index.html" id="pa-loc">${PIN} ${esc(locationText())}</a>
+                <a class="pa-deliver-to" href="index.html" id="pa-loc"><span class="pa-pin">◎</span> ${esc(locationText())}</a>
                 ${stockHtml}
                 ${inStock ? `
                 <label class="pa-qty-wrap">
@@ -206,9 +186,9 @@
             <div class="pa-section">
                 <h3 class="pa-h">Shop with confidence</h3>
                 <div class="pa-conf-grid" id="pa-conf">
-                    ${list.map((t, i) => `<div class="pa-conf-item${i >= 4 ? ' pa-hidden' : ''}"><span class="pa-conf-ic">${ICONS[t.icon] || t.icon || ICONS.check}</span><span class="pa-link">${esc(t.text)}</span></div>`).join('')}
+                    ${list.map((t, i) => `<div class="pa-conf-item${i >= 4 ? ' pa-hidden' : ''}"><span class="pa-conf-ic">${t.icon || '✔'}</span><span class="pa-link">${esc(t.text)}</span></div>`).join('')}
                 </div>
-                ${list.length > 4 ? '<button class="pa-more" id="pa-conf-more" type="button">${CHEV_DOWN} See more</button>' : ''}
+                ${list.length > 4 ? '<button class="pa-more" id="pa-conf-more" type="button">⌄ See more</button>' : ''}
             </div>`;
     }
 
@@ -229,7 +209,7 @@
         if (!pool.length) return '';
         pool.sort((a, b) => Math.abs(a.price - p.price) - Math.abs(b.price - p.price));
         const c = pool[0];
-        const st = statsFor(c);
+        const st = fakeStats(c._id);
         return `
             <div class="pa-section">
                 <h3 class="pa-h">Competitively priced item</h3>
@@ -237,11 +217,11 @@
                     <img src="${esc(c.imageUrl)}" alt="" onerror="this.style.visibility='hidden'">
                     <div>
                         <div class="pa-comp-title">${esc(c.name)}</div>
-                        ${st ? `<div class="pa-rate"><span class="pa-stars">${stars(st.rating)}</span>${st.reviews ? ` <span class="pa-muted">(${rupee(st.reviews)})</span>` : ''}</div>` : ''}
+                        <div class="pa-rate"><span class="pa-stars">${stars(st.rating)}</span> <span class="pa-muted">(${rupee(st.reviews)})</span></div>
                         <div class="pa-comp-price">₹ ${rupee(c.price)}.00</div>
                     </div>
                 </a>
-                <a class="pa-report" href="help.html">${FLAG} Report an issue with this product</a>
+                <a class="pa-report" href="help.html">⚑ Report an issue with this product</a>
             </div>`;
     }
 
@@ -255,13 +235,14 @@
                 <h3 class="pa-h">You might also like <span class="pa-sponsored">Suggested</span></h3>
                 <div class="pa-also-scroll">
                     ${list.map(x => {
-                        const st = statsFor(x);
+                        const st = fakeStats(x._id);
                         const off = discountOf(x);
                         return `
                         <a class="pa-also-card" href="/product.html?id=${x._id}">
                             <div class="pa-also-img"><img src="${esc(x.imageUrl)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"></div>
                             <div class="pa-also-title">${esc(x.name)}</div>
-                            ${st ? `<div class="pa-rate"><span class="pa-stars">${stars(st.rating)}</span></div>${st.reviews ? `<div class="pa-muted">${rupee(st.reviews)} reviews</div>` : ''}` : ''}
+                            <div class="pa-rate"><span class="pa-stars">${stars(st.rating)}</span></div>
+                            <div class="pa-muted">${rupee(st.reviews)} reviews</div>
                             ${off >= CFG.dealMinDiscount ? '<span class="pa-deal-badge pa-deal-sm">Limited time deal</span>' : ''}
                             <div class="pa-also-price">${off > 0 ? `<span class="pa-off pa-off-sm">-${off}%</span>` : ''}<span class="pa-also-p"><sup>₹</sup>${rupee(x.price)}</span></div>
                         </a>`;
@@ -277,7 +258,7 @@
                 <a data-go="pa-details">Details</a>
                 <a data-go="pa-explore">Explore</a>
                 ${hasReviews ? '<a data-go="reviews">Reviews</a>' : ''}
-                <button class="pa-up" id="pa-up" type="button" aria-label="Upar jao">${ARROW_UP}</button>
+                <button class="pa-up" id="pa-up" type="button" aria-label="Upar jao">↑</button>
             </div>`;
     }
 
@@ -305,7 +286,7 @@
         const qty = () => Math.max(1, parseInt(($('pa-qty') || {}).value, 10) || 1);
 
         const add = () => { addToCart(p, qty()); toast('Added to cart', 'Go to cart', 'index.html?cart=true'); };
-        const buy = () => { addToCart(p, qty()); window.location.href = 'index.html?checkout=true'; };
+        const buy = () => { localStorage.setItem('diwali_buynow', JSON.stringify(Object.assign({}, p, { qty: qty() }))); window.location.href = 'checkout.html?buynow=1'; };
         if ($('pa-add')) $('pa-add').onclick = add;
         if ($('pa-buy')) $('pa-buy').onclick = buy;
         if ($('pa-sticky-add')) $('pa-sticky-add').onclick = add;
@@ -317,7 +298,7 @@
             const key = user ? 'wishlist_' + user.email : null;
             const read = () => { try { return JSON.parse(localStorage.getItem(key)) || []; } catch (e) { return []; } };
             const has = () => read().some(w => w === p._id || (w && w._id === p._id));
-            const paint = () => { wBtn.innerHTML = has() ? `${CHECK_SM} Added to Wish List` : 'Add to Wish List'; };
+            const paint = () => { wBtn.textContent = has() ? '✔ Added to Wish List' : 'Add to Wish List'; };
             if (key) paint();
             wBtn.onclick = () => {
                 if (!key) { window.location.href = 'index.html?login=true'; return; }
@@ -374,18 +355,7 @@
             };
         });
         if ($('pa-up')) $('pa-up').onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
-        const links = Array.from(document.querySelectorAll('#pa-tabs [data-go]'));
-        const onScroll = () => {
-            if (tabs) tabs.classList.toggle('show', window.scrollY > 320);
-            const hh = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--pdp-header-h'), 10) || 0;
-            const offset = hh + 80;
-            let active = null;
-            links.forEach(a => {
-                const el = document.getElementById(a.getAttribute('data-go'));
-                if (el && el.getBoundingClientRect().top <= offset) active = a;
-            });
-            links.forEach(a => a.classList.toggle('active', a === active));
-        };
+        const onScroll = () => { if (tabs) tabs.classList.toggle('show', window.scrollY > 320); };
         window.addEventListener('scroll', onScroll, { passive: true });
         onScroll();
 
@@ -400,9 +370,24 @@
         }
     }
 
-    /* ---------- render / init ---------- */
-    function renderInto(mount, p, all) {
-        if (!mount || !p) return;
+    /* ---------- init ---------- */
+    async function init() {
+        const id = new URLSearchParams(window.location.search).get('id');
+        if (!id) return;
+
+        let mount = document.getElementById('amazon-extras');
+        if (!mount) {
+            mount = document.createElement('div');
+            mount.id = 'amazon-extras';
+            const nav = document.querySelector('.bottom-nav');
+            if (nav && nav.parentNode) nav.parentNode.insertBefore(mount, nav); else document.body.appendChild(mount);
+        }
+
+        let all = [];
+        try { all = await loadProducts(); } catch (e) { console.error('Products load error:', e); return; }
+        const p = all.find(x => x._id === id);
+        if (!p) return;
+
         mount.innerHTML = `
             <div class="pa-wrap">
                 ${priceBlock(p)}
@@ -419,27 +404,7 @@
         `;
         wire(mount, p);
     }
-    // product.html (naya) isko khud call karta hai: ProductAmazon.render(mount, product, allProducts)
-    window.ProductAmazon = { render: renderInto };
 
-    async function autoInit() {
-        const id = new URLSearchParams(window.location.search).get('id');
-        if (!id) return;
-        let mount = document.getElementById('amazon-extras');
-        if (!mount) {
-            mount = document.createElement('div');
-            mount.id = 'amazon-extras';
-            const nav = document.querySelector('.bottom-nav');
-            if (nav && nav.parentNode) nav.parentNode.insertBefore(mount, nav); else document.body.appendChild(mount);
-        }
-        let all = [];
-        try { all = await loadProducts(); } catch (e) { console.error('Products load error:', e); return; }
-        const p = all.find(x => x._id === id);
-        if (p) renderInto(mount, p, all);
-    }
-
-    if (!window.PA_MANUAL) {
-        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', autoInit);
-        else autoInit();
-    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
 })();

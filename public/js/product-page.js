@@ -232,10 +232,12 @@
         const mount = $('dynamicContent');
         if (!mount || !window.HomeSections) return;
         const others = all.filter(x => x._id !== p._id);
+        // Neeche ke products: pehle isi product se milte-julte
+        const related = window.SmartEngine ? SmartEngine.similarTo(p, others, others.length) : others;
         mount.innerHTML =
             HomeSections.blackFriday(others.length ? others : all, settings) +
             HomeSections.deals(all) +
-            HomeSections.moreProducts(others, 'More to explore');
+            HomeSections.moreProducts(related, 'More to explore');
     }
 
     /* ---------------- misc actions (HTML onclick) ---------------- */
@@ -277,6 +279,7 @@
 
         window.currentProductObj = p;
         window.allProducts = all;                       // india-auto.js / cards ke liye
+        if (window.SmartEngine) SmartEngine.track('view', p);   // behaviour yaad rakho
         try { currentProductData = p; allProductsData = all; } catch (e) { /* purane scripts ke globals */ }
 
         populate(p);

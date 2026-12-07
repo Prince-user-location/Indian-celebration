@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>Smart Admin - Indian Celebration</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; }
+        body { background: #eef0f3; color: #0f1111; padding-bottom: 40px; }
+        header { background: #232f3e; color: #fff; padding: 16px 14px; font-size: 20px; font-weight: 800; letter-spacing: -0.4px; }
+        .box { background: #fff; margin: 12px; padding: 14px; border-radius: 12px; }
+        input, select { width: 100%; padding: 12px; font-size: 16px; border: 1px solid #8d9096; border-radius: 10px; margin: 8px 0; }
+        button { padding: 12px 16px; border: none; border-radius: 22px; background: #ffd814; font-size: 16px; font-weight: 600; cursor: pointer; }
+        .tabs { display: flex; gap: 8px; overflow-x: auto; padding: 12px 12px 0; }
+        .tabs button { background: #fff; border: 1px solid #c4c7ca; white-space: nowrap; }
+        .tabs button.on { background: #eaf4fb; border: 2px solid #1b66c9; font-weight: 800; }
+        h2 { font-size: 20px; letter-spacing: -0.5px; margin-bottom: 8px; }
+        .row { border-top: 1px solid #e3e6e6; padding: 10px 0; font-size: 15px; line-height: 1.35; }
+        .row b { font-size: 16px; }
+        .muted { color: #565959; font-size: 14px; }
+        .pill { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 13px; font-weight: 700; color: #fff; }
+        .A, .low, .allow { background: #007600; } .B, .medium, .verify { background: #e47911; } .C { background: #c45500; } .D, .high, .hold { background: #cc0c39; } .unknown { background: #8d9096; }
+        ul { margin: 6px 0 0 18px; }
+        .err { color: #b12704; font-weight: 700; }
+    </style>
+</head>
+<body>
+<header>Smart Admin</header>
+
+<div class="box" id="keyBox">
+    <b>Admin key</b>
+    <div class="muted">Server ke .env me jo ADMIN_KEY hai wahi daalo.</div>
+    <input id="key" type="password" placeholder="ADMIN_KEY" autocomplete="off">
+    <button id="save">Open</button>
+    <div id="keyMsg" class="err"></div>
+</div>
+
+<div id="app" hidden>
+    <div class="tabs">
+        <button data-t="lqs" class="on">Listing quality</button>
+        <button data-t="price">Price suggestions</button>
+        <button data-t="risk">Order risk</button>
+        <button data-t="forecast">Forecast</button>
+    </div>
+    <div class="box" id="out">Loading...</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+let KEY = sessionStorage.getItem('algo_key') || '';
+
+async function api(path, opts) {
+    const res = await fetch('/api/algo' + path, Object.assign({ headers: { 'x-admin-key': KEY } }, opts));
+    if (res.status === 401 || res.status === 503) throw new Error((await res.json()).error || 'Access nahi mila');
+    if (!res.ok) throw new Error('Server error ' + res.status);
+    return res.json();
+}
+
+async function show(tab) {
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === tab));
+    const out = $('out');
+    out.textContent = 'Loading...';
+    try {
+        if (tab === 'lqs') {
+            const d = await api('/listing-quality?limit=200');
+            out.innerHTML = `<h2>Listing quality</h2><div class="muted">${d.count} products · average ${d.average}/100 (kam score wale pehle)</div>` +
+                d.items.map(i => `<div class="row"><b>${esc(i.name)}</b> <span class="pill ${i.grade}">${i.score} · ${i.grade}</span>${i.issues.length ? '<ul>' + i.issues.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : ''}</div>`).join('');
+        } else if (tab === 'price') {
+            const d = await api('/pricing-suggestions');
+            out.innerHTML = `<h2>Price suggestions</h2><div class="muted">Sirf sujhav hain. Price tum khud badalte ho.</div>` +
+                (d.items.length ? d.items.map(i => `<div class="row"><b>${esc(i.name)}</b><br>₹${i.current} → <b>₹${i.suggested}</b> (${i.changePct > 0 ? '+' : ''}${i.changePct}%)<ul>${i.reasons.map(x => '<li>' + esc(x) + '</li>').join('')}</ul></div>`).join('') : '<div class="row">Abhi kisi price ko badalne ki zaroorat nahi.</div>');
+        } else if (tab === 'risk') {
+            const d = await api('/orders-risk?limit=100');
+            out.innerHTML = `<h2>Order risk</h2><div class="muted">Zyada risk wale pehle. "verify" = call karke confirm, "hold" = dispatch se pehle check.</div>` +
+                d.items.map(o => `<div class="row"><b>${esc(o.id)}</b> · ₹${o.total} · ${esc(o.status)} <span class="pill ${o.riskLevel}">${esc(o.riskLevel)}${o.risk ? ' ' + o.risk.score : ''}</span><div class="muted">${esc(o.user)}</div>${o.risk && o.risk.reasons.length ? '<ul>' + o.risk.reasons.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : ''}</div>`).join('');
+        } else {
+            const prods = await (await fetch('/api/products?limit=500')).json();
+            out.innerHTML = `<h2>Demand forecast</h2><select id="fp">${prods.map(p => `<option value="${esc(p._id)}">${esc(p.name)}</option>`).join('')}</select><button id="fgo">Dekho</button><div id="fres"></div>`;
+            $('fgo').onclick = async () => {
+                const r = $('fres'); r.textContent = 'Loading...';
+                try {
+                    const f = await api('/forecast/' + $('fp').value);
+                    r.innerHTML = `<div class="row"><b>${esc(f.product.name)}</b> · stock ${esc(f.product.stock)}<br>Roz ki bikri (andaza): <b>${f.avgDaily}</b><br>Stock kitne din chalega: <b>${f.daysOfCover == null ? '-' : f.daysOfCover + ' din'}</b><br>${f.reorderNow ? '<b class="err">Abhi maal mangwao</b> · ' : ''}Mangwane layak quantity: <b>${f.reorderQty}</b><br><span class="muted">Bharosa: ${esc(f.confidence)}${f.note ? ' · ' + esc(f.note) : ''}</span></div>`;
+                } catch (e) { r.innerHTML = '<div class="err">' + esc(e.message) + '</div>'; }
+            };
+        }
+    } catch (e) {
+        out.innerHTML = '<div class="err">' + esc(e.message) + '</div>';
+    }
+}
+
+function start() {
+    $('keyBox').hidden = true; $('app').hidden = false;
+    document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => show(b.dataset.t));
+    show('lqs');
+}
+$('save').onclick = async () => {
+    KEY = $('key').value.trim();
+    if (!KEY) { $('keyMsg').textContent = 'Key daalo.'; return; }
+    try { await api('/listing-quality?limit=1'); sessionStorage.setItem('algo_key', KEY); start(); }
+    catch (e) { $('keyMsg').textContent = e.message; }
+};
+if (KEY) api('/listing-quality?limit=1').then(start).catch(() => { sessionStorage.removeItem('algo_key'); KEY = ''; });
+</script>
+</body>
+</html>

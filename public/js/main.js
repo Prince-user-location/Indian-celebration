@@ -402,6 +402,7 @@ function initHeaderUI() {
 /* ========================================================== */
 
 document.addEventListener('DOMContentLoaded', () => {
+    updateCartBadge();
     initStickySearch();
     initHeaderUI();
     setTimeout(() => {
@@ -575,7 +576,9 @@ function renderHomePage(products) {
         `;
     }
 
-    const homeProducts = products.filter(p => p.category !== 'minutes' && p.category !== 'value365');
+    let homeProducts = products.filter(p => p.category !== 'minutes' && p.category !== 'value365');
+    // User ki pasand ke hisaab se order (behaviour na ho to wahi purana order)
+    if (window.SmartEngine) { try { homeProducts = SmartEngine.homeRank(homeProducts); } catch (e) { console.error(e); } }
 
     html += `<div class="grid">`;
     homeProducts.slice(0, 10).forEach((p, index) => { html += generateCardHtml(p, index === 1); });
@@ -642,6 +645,24 @@ function renderHomePage(products) {
                 </div>
             </div>
         `;
+    }
+
+    // RECOMMENDED FOR YOU (user ke dekhne/cart karne se; naye user ko nahi dikhega)
+    if (window.SmartEngine) {
+        try {
+            const rec = SmartEngine.recommendForYou(products, 8);
+            if (rec.length >= 3) {
+                html += `
+                    <div class="category-section" style="margin: 14px 0 20px;">
+                        <div class="category-header" style="display:flex; justify-content:space-between; align-items:center; padding: 0 14px; margin-bottom: 8px;">
+                            <h3 style="font-size:20px; margin:0; font-weight:800; letter-spacing:-0.5px;">Recommended for you</h3>
+                        </div>
+                        <div class="h-scroll" style="display:flex; overflow-x:auto; gap:10px; padding: 0 14px 10px 14px; scrollbar-width:none;">
+                            ${rec.map(p => `<div style="min-width: 140px; max-width: 140px;">${generateCardHtml(p, false)}</div>`).join('')}
+                        </div>
+                    </div>`;
+            }
+        } catch (e) { console.error(e); }
     }
 
     // Aage ke sections
@@ -809,11 +830,8 @@ function switchCategory(cat, el) {
     grid.innerHTML = html;
 }
 
-function openCart() {
-    const m = document.getElementById('cartModal');
-    if (m) m.classList.add('open');
-    updateCartUI();
-}
+// Cart ab alag page hai (cart.html). Purana popup use nahi hota.
+function openCart() { window.location.href = 'cart.html'; }
 function closeCart() {
     const m = document.getElementById('cartModal');
     if (m) m.classList.remove('open');
@@ -823,6 +841,7 @@ function addToCart(id) {
     const p = allProducts.find(x => x._id === id);
     if (!p) return;
     if (p.stock <= 0) return alert("Out of Stock!");
+    if (window.SmartEngine) SmartEngine.track('cart', p);
     cart = JSON.parse(localStorage.getItem('diwali_cart')) || [];
     const exist = cart.find(x => x._id === id);
     if (exist) exist.qty++;
@@ -833,12 +852,29 @@ function addToCart(id) {
 }
 
 function buyNowDirect(id) {
+    const bp = allProducts.find(x => x._id === id);
+    if (bp && window.SmartEngine) SmartEngine.track('buy', bp);
     addToCart(id);
     window.location.href = 'index.html?checkout=true';
 }
 
+// Bottom nav ke Cart icon par items ka count
+function updateCartBadge() {
+    let n = 0;
+    try { n = (JSON.parse(localStorage.getItem('diwali_cart')) || []).reduce((s, i) => s + (Number(i.qty) || 1), 0); } catch (e) { n = 0; }
+    document.querySelectorAll('.bottom-nav .nav-item').forEach(el => {
+        const oc = el.getAttribute('onclick') || '';
+        if (!/openCart\(/.test(oc) && !/cart\.html/.test(oc)) return;
+        let b = el.querySelector('.cart-badge');
+        if (!b) { b = document.createElement('span'); b.className = 'cart-badge'; el.appendChild(b); }
+        b.hidden = n <= 0;
+        b.textContent = n > 99 ? '99+' : String(n);
+    });
+}
+
 function updateCartUI() {
     cart = JSON.parse(localStorage.getItem('diwali_cart')) || [];
+    updateCartBadge();
     const list = document.getElementById('cartList');
     if (!list) return;
     let totalPrice = 0;
@@ -911,5 +947,48 @@ function checkUrlRedirects() {
     if (urlParams.get('cart') === 'true') {
         window.history.replaceState({}, document.title, window.location.pathname);
         openCart();
+    }
+}
+
+/* ===== LOGIN / REGISTER (backup se wapas laye) ===== */
+function switchAuthTab(tab) {
+    document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+    document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+    document.getElementById('loginForm').style.display = tab === 'login' ? 'block' : 'none';
+    document.getElementById('registerForm').style.display = tab === 'register' ? 'block' : 'none';
+}
+
+function handleRegister(e) {
+    e.preventDefault();
+    const name = document.getElementById('regName').value;
+    const phone = document.getElementById('regPhone').value;
+    const email = document.getElementById('regEmail').value;
+    const password = document.getElementById('regPassword').value;
+
+    let users = JSON.parse(localStorage.getItem('users')) || [];
+    if (users.find(u => u.email === email)) return alert("Email already registered!");
+
+    users.push({ name, phone, email, password });
+    localStorage.setItem('users', JSON.stringify(users));
+    alert("✅ Registration Successful! Please login.");
+    switchAuthTab('login');
+    document.getElementById('loginEmail').value = email;
+}
+
+function handleLogin(e) {
+    e.preventDefault();
+    const email = document.getElementById('loginEmail').value;
+    const password = document.getElementById('loginPassword').value;
+
+    let users = JSON.parse(localStorage.getItem('users')) || [];
+    const user = users.find(u => u.email === email && u.password === password);
+
+    if (user) {
+        localStorage.setItem('currentUser', JSON.stringify(user));
+        currentUser = user;
+        alert("✅ Login Successful!");
+        window.location.href = 'profile.html';
+    } else {
+        alert("❌ Invalid email or password!");
     }
 }
