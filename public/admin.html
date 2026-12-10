@@ -116,7 +116,7 @@
 
             <!-- ADD/EDIT FORM -->
             <div class="form-modal" id="addForm">
-                <form id="itemForm">
+                <form id="itemForm" novalidate>
                     <input type="hidden" id="itemId">
                     <input type="hidden" id="itemType" value="">
                     
@@ -392,6 +392,7 @@
             e.preventDefault();
             const id = document.getElementById('itemId').value;
             const type = document.getElementById('itemType').value; 
+            if (type !== "banner" && type !== "halfbanner" && !e.target.checkValidity()) { e.target.reportValidity(); return; }
             const fileInput = document.getElementById('pImageFiles');
 
             const formData = new FormData();
@@ -399,7 +400,7 @@
             if(type === 'banner' || type === 'halfbanner') {
                 if(fileInput.files.length > 0) formData.append('image', fileInput.files[0]);
                 formData.append('type', type === 'halfbanner' ? 'half' : 'top');
-                await fetch(`${API_URL}/api/admin/banner`, { method: 'POST', body: formData });
+                const bRes = await fetch(`${API_URL}/api/admin/banner`, { method: "POST", body: formData }); const bData = await bRes.json().catch(() => ({})); if (!bRes.ok) { alert("Banner save nahi hua: " + (bData.error || bRes.status)); return; }
             } else {
                 formData.append('name', document.getElementById('pName').value);
                 formData.append('price', document.getElementById('pPrice').value);
