@@ -1,0 +1,61 @@
+/* ==========================================================
+   SIGN IN PAGE (login / register / OTP / password reset)
+   ========================================================== */
+:root {
+    --si-green: #0b7a3e;
+    --si-blue: #1c5d86;
+    --si-link: #0a5a8f;
+    --si-yellow: #ffd814;
+    --si-yellow-dark: #f7ca00;
+    --si-border: #d5d9d9;
+    --si-text: #0f1111;
+    --si-muted: #565959;
+    --si-red: #b12704;
+    --si-ok: #067d3c;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+body.si-body {
+    margin: 0;
+    background: #f2f4f4;
+    color: var(--si-text);
+    font-family: "Noto Sans", "Noto Sans Devanagari", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.4;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+
+.si-header { display: flex; align-items: center; gap: 12px; padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px; background: var(--si-green); color: #fff; }
+.si-back { display: grid; place-items: center; width: 36px; height: 36px; }
+.si-back svg { width: 24px; height: 24px; fill: #fff; }
+.si-title { font-size: 17px; font-weight: 600; }
+
+.si-main { max-width: 460px; margin: 0 auto; padding: 16px; }
+.si-card { background: #fff; border: 1px solid var(--si-border); border-radius: 12px; padding: 22px 18px; }
+.si-card h1 { margin: 0 0 4px; font-size: 24px; font-weight: 600; }
+.si-sub { margin: 0 0 6px; color: var(--si-muted); font-size: 15px; }
+.si-sub b { color: var(--si-text); word-break: break-all; }
+
+.si-card label { display: block; margin: 14px 0 4px; font-size: 14px; font-weight: 700; }
+.si-card input { width: 100%; padding: 13px 12px; border: 1px solid #888c8c; border-radius: 8px; background: #fff; }
+.si-card input:focus { outline: 3px solid #8ab4d8; border-color: var(--si-blue); }
+.si-hint { margin: 4px 0 0; font-size: 13px; color: var(--si-muted); }
+.si-phone { display: flex; gap: 8px; }
+.si-phone .si-cc { flex: 0 0 auto; display: grid; place-items: center; padding: 0 12px; border: 1px solid #888c8c; border-radius: 8px; background: #f0f2f2; font-weight: 600; }
+.si-otp { text-align: center; font-size: 26px; letter-spacing: .45em; padding-left: calc(12px + .45em); }
+
+.si-msg { min-height: 0; margin-top: 12px; font-size: 14px; }
+.si-msg:not(:empty) { padding: 10px 12px; border-radius: 8px; }
+.si-msg.err { background: #fdecea; color: var(--si-red); }
+.si-msg.ok { background: #e8fbf3; color: #0a6b38; }
+.si-msg.note { background: #fff7e0; color: #7a5200; }
+
+.si-btn { display: block; width: 100%; margin-top: 16px; padding: 14px; border: 1px solid #fcd200; border-radius: 999px; background: var(--si-yellow); font-size: 18px; color: var(--si-text); }
+.si-btn:active { background: var(--si-yellow-dark); }
+.si-btn:disabled { opacity: .6; cursor: default; }
+.si-btn-line { background: #fff; border-color: #adb1b8; }
+.si-link { background: none; border: 0; padding: 6px 0; color: var(--si-link); font-size: 15px; }
+.si-links { display: flex; justify-content: space-between; margin: 10px 0 0; }
+.si-or { margin: 18px 0 0; padding-top: 16px; border-top: 1px solid #e3e6e6; text-align: center; color: var(--si-muted); font-size: 14px; }
+.si-btn:focus-visible, .si-link:focus-visible, .si-back:focus-visible { outline: 3px solid #8ab4d8; outline-offset: 2px; }

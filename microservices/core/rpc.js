@@ -30,7 +30,7 @@ function createRemoteClient(baseUrl, key, methods, http) {
         c[m] = async (...args) => {
             const r = await http.json(`${baseUrl.replace(/\/$/, '')}/internal/rpc/${m}`, { method: 'POST', headers: { 'x-service-key': key }, body: { args }, timeoutMs: 10000 });
             if (!r.data || r.data.ok !== true) {
-                const { AppError } = require('./errors');
+                const { AppError } = require('./error');
                 throw new AppError((r.data && r.data.code) || 'REMOTE_ERROR', (r.data && r.data.error) || `Remote service error (${r.status})`, r.status >= 400 ? r.status : 502, r.data && r.data.extra);
             }
             return r.data.result;

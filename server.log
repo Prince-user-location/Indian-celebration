@@ -1,6 +1,7 @@
 nohup: ignoring input
 npm notice run diwali-shop@1.0.0 start
 npm notice run node server.js
-◇ injected env (7) from .env
+◇ injected env (19) from .env
 🚀 Server running on port 5000
+AUTH GATEWAY error: ECONNREFUSED
 ✅ MongoDB Connected Successfully!
