@@ -9,198 +9,13 @@ const defaultBanner = "https://images.unsplash.com/photo-1605810230434-7631ac76e
 
 
 /* ==========================================================
-   BIG TYPOGRAPHY BANNERS (Amazon: "Priceless security. Free of charge.")
-   [text] = highlight hota hai, \n = nayi line.
-   Admin settings me appSettings.typoBanners (array) aaye to wahi use hoga.
-   ========================================================== */
-const TYPO_DEFAULTS = [
-    { headline: "Festival [dhamaka.]\nFree delivery.", tagline: "Indian Celebration does [that.]", category: "festival", highlight: "#2dff4f" },
-    { headline: "Style that [stands out.]\nPrices that don't.", tagline: "Fashion does [that.]", category: "man_fashion", highlight: "#2dff4f" },
-    { headline: "Daily needs. [Sorted.]\nSavings. Guaranteed.", tagline: "Grocery does [that.]", category: "daily_uses", highlight: "#2dff4f" }
-];
-
-function typoMarkup(str) {
-    return String(str || '')
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-        .replace(/\n/g, '<br>')
-        .replace(/\[(.+?)\]/g, '<mark>$1</mark>');
-}
-
-
-/* ==========================================================
-   TYPO BANNER: product ko image se "nikaal kar" (background hata kar) lagana
-   - Plain / studio background wali photo me auto cutout
-   - Poster jaisi busy image me auto cutout fail hoga -> doosra product try hota hai
-   - Perfect result ke liye cfg.cutoutUrl me transparent PNG do
+   PHOTO BANNERS (Sponsored Display Ads)
+   Admin: App Settings -> Photo Banners. Photo 720 x 616 (90:77).
+   appSettings.typoBanners = [{ heroUrl, productId, category, labelText }]
    ========================================================== */
 function getTypoConfigs() {
-    return (Array.isArray(appSettings.typoBanners) && appSettings.typoBanners.length) ? appSettings.typoBanners : TYPO_DEFAULTS;
-}
-
-// px = RGBA pixels. Background transparent kar deta hai. Bounding box return karta hai, ya null (cutout acchha nahi)
-function computeCutoutMask(px, w, h) {
-    const N = w * h;
-    const ring = [];
-    for (let x = 0; x < w; x++) { ring.push(x); ring.push((h - 1) * w + x); }
-    for (let y = 0; y < h; y++) { ring.push(y * w); ring.push(y * w + (w - 1)); }
-
-    // Background ka rang: upar ki line + left/right kinare (neeche wale 15% me product ke paer ho sakte hain)
-    const ref = [];
-    for (let x = 0; x < w; x++) ref.push(x);
-    const refRows = Math.round(h * 0.85);
-    for (let y = 0; y < refRows; y++) { ref.push(y * w); ref.push(y * w + (w - 1)); }
-    let r = 0, g = 0, b = 0;
-    ref.forEach(p => { const i = p * 4; r += px[i]; g += px[i + 1]; b += px[i + 2]; });
-    r /= ref.length; g /= ref.length; b /= ref.length;
-
-    let dev = 0;
-    ref.forEach(p => { const i = p * 4; dev += (Math.abs(px[i] - r) + Math.abs(px[i + 1] - g) + Math.abs(px[i + 2] - b)) / 3; });
-    dev /= ref.length;
-    if (dev > 28) return null;   // background plain nahi hai (poster / busy photo)
-
-    const distMean = p => { const i = p * 4; return Math.max(Math.abs(px[i] - r), Math.abs(px[i + 1] - g), Math.abs(px[i + 2] - b)); };
-    const distPix = (p, q) => { const i = p * 4, j = q * 4; return Math.max(Math.abs(px[i] - px[j]), Math.abs(px[i + 1] - px[j + 1]), Math.abs(px[i + 2] - px[j + 2])); };
-
-    const STEP = 16, BIG = 70;
-    const bg = new Uint8Array(N);
-    const stack = new Int32Array(N);
-    let sp = 0;
-    ring.forEach(p => { if (!bg[p] && distMean(p) <= 40) { bg[p] = 1; stack[sp++] = p; } });
-    while (sp > 0) {
-        const p = stack[--sp];
-        const x = p % w, y = (p - x) / w;
-        const nb = [];
-        if (x > 0) nb.push(p - 1);
-        if (x < w - 1) nb.push(p + 1);
-        if (y > 0) nb.push(p - w);
-        if (y < h - 1) nb.push(p + w);
-        for (let k = 0; k < nb.length; k++) {
-            const q = nb[k];
-            if (!bg[q] && distMean(q) <= BIG && distPix(p, q) <= STEP) { bg[q] = 1; stack[sp++] = q; }
-        }
-    }
-
-    let bgCount = 0;
-    for (let p = 0; p < N; p++) bgCount += bg[p];
-    const frac = bgCount / N;
-    if (frac < 0.15 || frac > 0.88) return null;   // ya kuch hata hi nahi, ya product bhi gayab
-
-    // Kinaare ka halo hatao + edge halka soft
-    const bg2 = bg.slice();
-    const isBgNb = (arr, p) => {
-        const x = p % w, y = (p - x) / w;
-        return (x > 0 && arr[p - 1]) || (x < w - 1 && arr[p + 1]) || (y > 0 && arr[p - w]) || (y < h - 1 && arr[p + w]);
-    };
-    for (let p = 0; p < N; p++) {
-        if (!bg[p] && isBgNb(bg, p) && distMean(p) <= 60) bg2[p] = 1;
-    }
-    let minX = w, minY = h, maxX = -1, maxY = -1, keep = 0;
-    for (let p = 0; p < N; p++) {
-        const i = p * 4;
-        if (bg2[p]) { px[i + 3] = 0; continue; }
-        if (isBgNb(bg2, p)) px[i + 3] = 170;
-        const x = p % w, y = (p - x) / w;
-        if (x < minX) minX = x; if (x > maxX) maxX = x;
-        if (y < minY) minY = y; if (y > maxY) maxY = y;
-        keep++;
-    }
-    if (keep / N < 0.12 || maxX < 0) return null;
-    return { minX, minY, maxX, maxY };
-}
-
-function loadImageCors(url) {
-    return new Promise(resolve => {
-        const im = new Image();
-        im.crossOrigin = 'anonymous';
-        im.onload = () => resolve(im);
-        im.onerror = () => resolve(null);
-        im.src = url;
-    });
-}
-
-const cutoutCache = {};
-async function makeCutout(url) {
-    if (!url) return null;
-    if (url in cutoutCache) return cutoutCache[url];
-    let result = null;
-    try {
-        const im = await loadImageCors(url);
-        if (im && im.naturalWidth > 0) {
-            const MAX = 420;
-            const scale = Math.min(1, MAX / Math.max(im.naturalWidth, im.naturalHeight));
-            const w = Math.max(4, Math.round(im.naturalWidth * scale));
-            const h = Math.max(4, Math.round(im.naturalHeight * scale));
-            const canvas = document.createElement('canvas');
-            canvas.width = w; canvas.height = h;
-            const ctx = canvas.getContext('2d', { willReadFrequently: true });
-            ctx.drawImage(im, 0, 0, w, h);
-            const data = ctx.getImageData(0, 0, w, h);   // cross-origin hua to yahan error -> catch
-            const box = computeCutoutMask(data.data, w, h);
-            if (box) {
-                ctx.putImageData(data, 0, 0);
-                const pad = 4;
-                const sx = Math.max(0, box.minX - pad), sy = Math.max(0, box.minY - pad);
-                const sw = Math.min(w - sx, box.maxX - box.minX + 1 + pad * 2);
-                const sh = Math.min(h - sy, box.maxY - box.minY + 1 + pad * 2);
-                const out = document.createElement('canvas');
-                out.width = sw; out.height = sh;
-                out.getContext('2d').drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
-                result = { url: out.toDataURL('image/png') };
-            }
-        }
-    } catch (e) {
-        result = null;
-    }
-    cutoutCache[url] = result;
-    return result;
-}
-
-async function applyTypoCutouts() {
-    const els = Array.from(document.querySelectorAll('.typo-banner'));
-    if (!els.length) return;
-    const cfgs = getTypoConfigs();
-    const used = new Set();
-
-    for (const el of els) {
-        const cfg = cfgs[Number(el.dataset.idx)];
-        const img = el.querySelector('.typo-img');
-        if (!cfg || !img) continue;
-
-        // Transparent PNG pehle se diya hai
-        if (cfg.cutoutUrl) {
-            img.classList.remove('typo-pending');
-            img.classList.add('cutout');
-            continue;
-        }
-
-        let candidates = [];
-        if (cfg.imageUrl) {
-            candidates.push({ url: cfg.imageUrl, prod: allProducts.find(p => p._id === cfg.productId) || null });
-        } else {
-            const first = cfg.productId
-                ? allProducts.filter(p => p._id === cfg.productId)
-                : allProducts.filter(p => p.category === cfg.category);
-            const rest = allProducts.filter(p => !first.includes(p));
-            candidates = first.concat(rest)
-                .filter(p => p.imageUrl && p.mediaType !== 'video' && !used.has(p._id))
-                .slice(0, 10)
-                .map(p => ({ url: p.imageUrl, prod: p }));
-        }
-
-        for (const c of candidates) {
-            const out = await makeCutout(c.url);
-            if (out) {
-                img.src = out.url;
-                img.classList.add('cutout');
-                if (c.prod) {
-                    used.add(c.prod._id);
-                    el.setAttribute('onclick', `openProductPage('${c.prod._id}')`);
-                }
-                break;
-            }
-        }
-        img.classList.remove('typo-pending');   // cutout na mile to original image hi dikhegi
-    }
+    if (appSettings.typoEnabled === false) return [];
+    return Array.isArray(appSettings.typoBanners) ? appSettings.typoBanners : [];
 }
 
 /* ==========================================================
@@ -559,19 +374,17 @@ function renderHomePage(products) {
 
     function createTypoBanner(i) {
         const cfg = getTypoConfigs()[i];
-        if (!cfg) return '';
-        let prod = cfg.productId ? products.find(p => p._id === cfg.productId) : null;
-        if (!prod && cfg.category) prod = products.find(p => p.category === cfg.category);
-        if (!prod) prod = products[i] || null;
-        const img = cfg.cutoutUrl || cfg.imageUrl || (prod && prod.mediaType !== 'video' ? prod.imageUrl : '');
-        const click = prod ? `onclick="openProductPage('${prod._id}')"` : '';
-        const hl = /^#[0-9a-f]{3,8}$/i.test(cfg.highlight || '') ? cfg.highlight : '#2dff4f';
-        const imgClass = cfg.cutoutUrl ? 'typo-img cutout' : 'typo-img typo-pending';
+        if (!cfg || !cfg.heroUrl) return '';
+        const e = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const catProd = cfg.category ? products.find(p => p.category === cfg.category) : null;
+        const pid = /^[a-f0-9]{24}$/i.test(String(cfg.productId || '')) ? String(cfg.productId) : (catProd ? catProd._id : '');
+        const open = pid ? `onclick="openProductPage('${pid}')" onkeydown="if(event.key==='Enter')openProductPage('${pid}')" role="link" tabindex="0"` : '';
         return `
-            <div class="typo-banner" data-idx="${i}" ${click} style="--hl:${hl}">
-                <h2 class="typo-headline">${typoMarkup(cfg.headline)}</h2>
-                ${cfg.tagline ? `<p class="typo-tagline">${typoMarkup(cfg.tagline)}</p>` : ''}
-                ${img ? `<img class="${imgClass}" src="${img}" loading="lazy" onerror="this.style.display='none'">` : ''}
+            <div class="tc-wrap">
+                <div class="tc-ad" data-idx="${i}" ${open}>
+                    <img src="${e(cfg.heroUrl)}" alt="${e(cfg.labelText || 'Offer')}" loading="lazy" onerror="this.parentNode.style.display='none'">
+                </div>
+                ${cfg.labelText ? `<div class="tc-sponsored">${e(cfg.labelText)} <span class="tc-i">i</span></div>` : ''}
             </div>
         `;
     }
@@ -695,7 +508,6 @@ function renderHomePage(products) {
 
     container.innerHTML = html;
     applyKeepShoppingColors();
-    applyTypoCutouts().catch(() => document.querySelectorAll('.typo-pending').forEach(el => el.classList.remove('typo-pending')));
     startIndividualTimers();
 }
 

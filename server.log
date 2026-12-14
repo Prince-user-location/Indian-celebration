@@ -3,5 +3,164 @@ npm notice run diwali-shop@1.0.0 start
 npm notice run node server.js
 ◇ injected env (19) from .env
 🚀 Server running on port 5000
-AUTH GATEWAY error: ECONNREFUSED
 ✅ MongoDB Connected Successfully!
+MulterError: Unexpected file field
+    at wrappedFileFilter (/data/data/com.termux/files/home/diwali-shop/node_modules/multer/index.js:123:19)
+    at Multipart.<anonymous> (/data/data/com.termux/files/home/diwali-shop/node_modules/multer/lib/make-middleware.js:358:7)
+    at Multipart.emit (node:events:514:28)
+    at HeaderParser.cb (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:358:14)
+    at HeaderParser.push (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:162:20)
+    at SBMH.ssCb [as _cb] (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:394:37)
+    at feed (/data/data/com.termux/files/home/diwali-shop/node_modules/streamsearch/lib/sbmh.js:219:14)
+    at SBMH.push (/data/data/com.termux/files/home/diwali-shop/node_modules/streamsearch/lib/sbmh.js:104:16)
+    at Multipart._write (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:567:19)
+    at writeOrBuffer (node:internal/streams/writable:574:12) {
+  code: 'LIMIT_UNEXPECTED_FILE',
+  field: 'categoryBannerImg',
+  filename: '34164.jpg',
+  storageErrors: []
+}
+MulterError: Unexpected file field
+    at wrappedFileFilter (/data/data/com.termux/files/home/diwali-shop/node_modules/multer/index.js:123:19)
+    at Multipart.<anonymous> (/data/data/com.termux/files/home/diwali-shop/node_modules/multer/lib/make-middleware.js:358:7)
+    at Multipart.emit (node:events:514:28)
+    at HeaderParser.cb (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:358:14)
+    at HeaderParser.push (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:162:20)
+    at SBMH.ssCb [as _cb] (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:394:37)
+    at feed (/data/data/com.termux/files/home/diwali-shop/node_modules/streamsearch/lib/sbmh.js:248:10)
+    at SBMH.push (/data/data/com.termux/files/home/diwali-shop/node_modules/streamsearch/lib/sbmh.js:104:16)
+    at Multipart._write (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:567:19)
+    at writeOrBuffer (node:internal/streams/writable:574:12) {
+  code: 'LIMIT_UNEXPECTED_FILE',
+  field: 'categoryBannerImg',
+  filename: '34164.jpg',
+  storageErrors: []
+}
+MulterError: Unexpected file field
+    at wrappedFileFilter (/data/data/com.termux/files/home/diwali-shop/node_modules/multer/index.js:123:19)
+    at Multipart.<anonymous> (/data/data/com.termux/files/home/diwali-shop/node_modules/multer/lib/make-middleware.js:358:7)
+    at Multipart.emit (node:events:514:28)
+    at HeaderParser.cb (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:358:14)
+    at HeaderParser.push (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:162:20)
+    at SBMH.ssCb [as _cb] (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:394:37)
+    at feed (/data/data/com.termux/files/home/diwali-shop/node_modules/streamsearch/lib/sbmh.js:248:10)
+    at SBMH.push (/data/data/com.termux/files/home/diwali-shop/node_modules/streamsearch/lib/sbmh.js:104:16)
+    at Multipart._write (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:567:19)
+    at writeOrBuffer (node:internal/streams/writable:574:12) {
+  code: 'LIMIT_UNEXPECTED_FILE',
+  field: 'categoryBannerImg',
+  filename: '34164.jpg',
+  storageErrors: []
+}
+MulterError: Unexpected file field
+    at wrappedFileFilter (/data/data/com.termux/files/home/diwali-shop/node_modules/multer/index.js:123:19)
+    at Multipart.<anonymous> (/data/data/com.termux/files/home/diwali-shop/node_modules/multer/lib/make-middleware.js:358:7)
+    at Multipart.emit (node:events:514:28)
+    at HeaderParser.cb (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:358:14)
+    at HeaderParser.push (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:162:20)
+    at SBMH.ssCb [as _cb] (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:394:37)
+    at feed (/data/data/com.termux/files/home/diwali-shop/node_modules/streamsearch/lib/sbmh.js:248:10)
+    at SBMH.push (/data/data/com.termux/files/home/diwali-shop/node_modules/streamsearch/lib/sbmh.js:104:16)
+    at Multipart._write (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:567:19)
+    at writeOrBuffer (node:internal/streams/writable:574:12) {
+  code: 'LIMIT_UNEXPECTED_FILE',
+  field: 'categoryBannerImg',
+  filename: '34164.jpg',
+  storageErrors: []
+}
+MulterError: Unexpected file field
+    at wrappedFileFilter (/data/data/com.termux/files/home/diwali-shop/node_modules/multer/index.js:123:19)
+    at Multipart.<anonymous> (/data/data/com.termux/files/home/diwali-shop/node_modules/multer/lib/make-middleware.js:358:7)
+    at Multipart.emit (node:events:514:28)
+    at HeaderParser.cb (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:358:14)
+    at HeaderParser.push (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:162:20)
+    at SBMH.ssCb [as _cb] (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:394:37)
+    at feed (/data/data/com.termux/files/home/diwali-shop/node_modules/streamsearch/lib/sbmh.js:219:14)
+    at SBMH.push (/data/data/com.termux/files/home/diwali-shop/node_modules/streamsearch/lib/sbmh.js:104:16)
+    at Multipart._write (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:567:19)
+    at writeOrBuffer (node:internal/streams/writable:574:12) {
+  code: 'LIMIT_UNEXPECTED_FILE',
+  field: 'categoryBannerImg',
+  filename: '34164.jpg',
+  storageErrors: []
+}
+MulterError: Unexpected file field
+    at wrappedFileFilter (/data/data/com.termux/files/home/diwali-shop/node_modules/multer/index.js:123:19)
+    at Multipart.<anonymous> (/data/data/com.termux/files/home/diwali-shop/node_modules/multer/lib/make-middleware.js:358:7)
+    at Multipart.emit (node:events:514:28)
+    at HeaderParser.cb (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:358:14)
+    at HeaderParser.push (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:162:20)
+    at SBMH.ssCb [as _cb] (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:394:37)
+    at feed (/data/data/com.termux/files/home/diwali-shop/node_modules/streamsearch/lib/sbmh.js:219:14)
+    at SBMH.push (/data/data/com.termux/files/home/diwali-shop/node_modules/streamsearch/lib/sbmh.js:104:16)
+    at Multipart._write (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:567:19)
+    at writeOrBuffer (node:internal/streams/writable:574:12) {
+  code: 'LIMIT_UNEXPECTED_FILE',
+  field: 'categoryBannerImg',
+  filename: '34164.jpg',
+  storageErrors: []
+}
+MulterError: Unexpected file field
+    at wrappedFileFilter (/data/data/com.termux/files/home/diwali-shop/node_modules/multer/index.js:123:19)
+    at Multipart.<anonymous> (/data/data/com.termux/files/home/diwali-shop/node_modules/multer/lib/make-middleware.js:358:7)
+    at Multipart.emit (node:events:514:28)
+    at HeaderParser.cb (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:358:14)
+    at HeaderParser.push (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:162:20)
+    at SBMH.ssCb [as _cb] (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:394:37)
+    at feed (/data/data/com.termux/files/home/diwali-shop/node_modules/streamsearch/lib/sbmh.js:219:14)
+    at SBMH.push (/data/data/com.termux/files/home/diwali-shop/node_modules/streamsearch/lib/sbmh.js:104:16)
+    at Multipart._write (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:567:19)
+    at writeOrBuffer (node:internal/streams/writable:574:12) {
+  code: 'LIMIT_UNEXPECTED_FILE',
+  field: 'categoryBannerImg',
+  filename: '34164.jpg',
+  storageErrors: []
+}
+MulterError: Unexpected file field
+    at wrappedFileFilter (/data/data/com.termux/files/home/diwali-shop/node_modules/multer/index.js:123:19)
+    at Multipart.<anonymous> (/data/data/com.termux/files/home/diwali-shop/node_modules/multer/lib/make-middleware.js:358:7)
+    at Multipart.emit (node:events:514:28)
+    at HeaderParser.cb (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:358:14)
+    at HeaderParser.push (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:162:20)
+    at SBMH.ssCb [as _cb] (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:394:37)
+    at feed (/data/data/com.termux/files/home/diwali-shop/node_modules/streamsearch/lib/sbmh.js:248:10)
+    at SBMH.push (/data/data/com.termux/files/home/diwali-shop/node_modules/streamsearch/lib/sbmh.js:104:16)
+    at Multipart._write (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:567:19)
+    at writeOrBuffer (node:internal/streams/writable:574:12) {
+  code: 'LIMIT_UNEXPECTED_FILE',
+  field: 'categoryBannerImg',
+  filename: '34178.png',
+  storageErrors: []
+}
+MulterError: Unexpected file field
+    at wrappedFileFilter (/data/data/com.termux/files/home/diwali-shop/node_modules/multer/index.js:123:19)
+    at Multipart.<anonymous> (/data/data/com.termux/files/home/diwali-shop/node_modules/multer/lib/make-middleware.js:358:7)
+    at Multipart.emit (node:events:514:28)
+    at HeaderParser.cb (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:358:14)
+    at HeaderParser.push (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:162:20)
+    at SBMH.ssCb [as _cb] (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:394:37)
+    at feed (/data/data/com.termux/files/home/diwali-shop/node_modules/streamsearch/lib/sbmh.js:248:10)
+    at SBMH.push (/data/data/com.termux/files/home/diwali-shop/node_modules/streamsearch/lib/sbmh.js:104:16)
+    at Multipart._write (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:567:19)
+    at writeOrBuffer (node:internal/streams/writable:574:12) {
+  code: 'LIMIT_UNEXPECTED_FILE',
+  field: 'categoryBannerImg',
+  filename: '34178.png',
+  storageErrors: []
+}
+MulterError: Unexpected file field
+    at wrappedFileFilter (/data/data/com.termux/files/home/diwali-shop/node_modules/multer/index.js:123:19)
+    at Multipart.<anonymous> (/data/data/com.termux/files/home/diwali-shop/node_modules/multer/lib/make-middleware.js:358:7)
+    at Multipart.emit (node:events:514:28)
+    at HeaderParser.cb (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:358:14)
+    at HeaderParser.push (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:162:20)
+    at SBMH.ssCb [as _cb] (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:394:37)
+    at feed (/data/data/com.termux/files/home/diwali-shop/node_modules/streamsearch/lib/sbmh.js:248:10)
+    at SBMH.push (/data/data/com.termux/files/home/diwali-shop/node_modules/streamsearch/lib/sbmh.js:104:16)
+    at Multipart._write (/data/data/com.termux/files/home/diwali-shop/node_modules/busboy/lib/types/multipart.js:567:19)
+    at writeOrBuffer (node:internal/streams/writable:574:12) {
+  code: 'LIMIT_UNEXPECTED_FILE',
+  field: 'categoryBannerImg',
+  filename: '34178.png',
+  storageErrors: []
+}

@@ -25,6 +25,8 @@ function load(env = process.env) {
         port: num(env.AUTH_PORT || env.PORT, 5001),
         mongoUri: env.MONGO_URI || '',
         dbName: env.AUTH_DB_NAME || 'diwali_auth',
+        requirePhoneVerification: String(env.REQUIRE_PHONE_VERIFICATION || '').toLowerCase() === 'true',
+        emailBrand: { logoUrl: env.EMAIL_LOGO_URL || '', bannerUrl: env.EMAIL_BANNER_URL || '', siteUrl: env.EMAIL_SITE_URL || '', supportEmail: env.EMAIL_SUPPORT || '', color: env.EMAIL_COLOR || '' },
         redisUrl: env.REDIS_URL || '',
         internalKey: env.INTERNAL_API_KEY || '',
         trustProxy: num(env.TRUST_PROXY, 1),

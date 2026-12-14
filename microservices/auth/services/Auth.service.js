@@ -34,7 +34,7 @@ function createAuthService({ users, otpService, tokenService, emailService, phon
 
     // Email + mobile dono verify hon to pending -> active
     async function finishVerification(id) {
-        await users.updateOne({ _id: id, status: 'pending', emailVerified: true, phoneVerified: true }, { $set: { status: 'active', activatedAt: nowDate() } });
+        await users.updateOne({ _id: id, status: 'pending', emailVerified: true, ...(config.requirePhoneVerification ? { phoneVerified: true } : {}) }, { $set: { status: 'active', activatedAt: nowDate() } });
         let u = await users.findOne({ _id: id });
         if (u && u.status === 'active' && roleFor(u.email) === 'admin' && u.role !== 'admin') {
             await users.updateOne({ _id: id }, { $set: { role: 'admin' } });
@@ -139,7 +139,7 @@ function createAuthService({ users, otpService, tokenService, emailService, phon
         if (!(await passwordHasher.compare(password, user.passwordHash))) { await registerFailure(user); throw invalidCreds(); }
         if (user.status === 'blocked') throw blocked();
         if (user.status !== 'active') {
-            throw new AppError('ACCOUNT_PENDING', 'Pehle email aur mobile dono verify karo.', 403, { emailVerified: !!user.emailVerified, phoneVerified: !!user.phoneVerified });
+            throw new AppError('ACCOUNT_PENDING', (config.requirePhoneVerification ? 'Pehle email aur mobile dono verify karo.' : 'Pehle email verify karo.'), 403, { emailVerified: !!user.emailVerified, phoneVerified: !!user.phoneVerified });
         }
         const set = { failedLoginCount: 0, lockUntil: null, lastLoginAt: nowDate() };
         if (roleFor(user.email) === 'admin' && user.role !== 'admin') set.role = 'admin';

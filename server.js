@@ -6,7 +6,6 @@ const compression = require('compression');
 const path = require('path');
 const multer = require('multer');
 const cloudinary = require('cloudinary').v2;
-
 const app = express();
 const PORT = process.env.PORT || 5000;
 
@@ -25,6 +24,14 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1d' }));
 app.use('/api/auth', require('./microservices/gateway/authProxy')());
+
+// ===== ADMIN PROTECTION (ADMIN_KEY .env mein set ho tabhi chalega) =====
+app.use('/api/admin', (req, res, next) => {
+    const key = process.env.ADMIN_KEY;
+    if (!key) return next();
+    if (req.get('x-admin-key') === key) return next();
+    res.status(401).json({ error: 'Unauthorized' });
+});
 
 mongoose.connect(process.env.MONGO_URI)
     .then(() => console.log("✅ MongoDB Connected Successfully!"))
@@ -51,39 +58,51 @@ const Order = mongoose.model('Order', new mongoose.Schema({
     exactTime: { type: String, default: new Date().toLocaleString('en-IN') }
 }));
 
-// App Settings Schema (Deal Banner fields added)
-const AppSettings = mongoose.model('AppSettings', new mongoose.Schema({
+// Admin se upload hone wali sab images (schema, multer aur save loop teeno yahi list use karte hain)
+const IMAGE_KEYS = [
+    'offlineImg', 'profileBanner', 'supermoneyImg',
+    'categoryBannerImg',
+    'tabWeekly', 'tabTravel', 'tabValue365', 'tabGifts',
+    'iconAccount', 'iconHelp', 'iconCart',
+    'catGrocery', 'catBoy', 'catChildren', 'catMan',
+    'catMenShoes', 'catWomenShoes', 'catChildrenShoes', 'catGym', 'catToy',
+    'catElectronics', 'catFestival', 'catDailyUses',
+    'catHomeKitchen', 'catRoomDecoration', 'catWomenActive', 'catWomenClothing', 'catLingerie', 'catWomenInner'
+];
+
+const settingsDef = {
     offlineImg: { type: String, default: "https://cdn-icons-png.flaticon.com/512/5779/5779125.png" },
     profileBanner: { type: String, default: "https://images.unsplash.com/photo-1607083206869-4c7672e72a8a?w=800" },
     supermoneyImg: { type: String, default: "" },
-    
-    // NAYA: Black Friday Deal Banner Settings
+
     dealBannerTitle: { type: String, default: "Black Friday Shopping" },
-    dealBannerProductIds: { type: String, default: "" }, // Comma separated IDs
-    
+    dealBannerProductIds: { type: String, default: "" },
     keepShoppingTitle: { type: String, default: "Keep shopping for you" },
     keepShoppingProductIds: { type: String, default: "" },
-    
-    tabWeekly: { type: String, default: "" }, tabTravel: { type: String, default: "" },
-    tabValue365: { type: String, default: "" }, tabGifts: { type: String, default: "" },
-    iconAccount: { type: String, default: "" }, iconHelp: { type: String, default: "" }, iconCart: { type: String, default: "" },
-    catGrocery: { type: String, default: "" }, catBoy: { type: String, default: "" },
-    catChildren: { type: String, default: "" }, catMan: { type: String, default: "" },
-    catElectronics: { type: String, default: "" }, catFestival: { type: String, default: "" }, catDailyUses: { type: String, default: "" }
-}));
+
+    // Category page ka chota banner
+    categoryBannerTitle: { type: String, default: "Fashion" },
+    categoryBannerTarget: { type: String, default: "women_clothing" },
+
+    typoEnabled: { type: Boolean, default: true },
+    typoSlots: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    typoBanners: { type: [mongoose.Schema.Types.Mixed], default: [] }
+};
+IMAGE_KEYS.forEach(k => { if (!settingsDef[k]) settingsDef[k] = { type: String, default: "" }; });
+const AppSettings = mongoose.model('AppSettings', new mongoose.Schema(settingsDef));
 
 function uploadToCloudinary(fileBuffer, mimetype, isIcon = false) {
     return new Promise((resolve, reject) => {
         const isVideo = mimetype.startsWith('video');
         const options = { folder: 'indian-celebration', resource_type: isVideo ? 'video' : 'image' };
-        if (!isVideo && !isIcon) { options.fetch_format = 'auto'; options.quality = 'auto:good'; options.width = 800; options.crop = 'limit'; } 
-        else if (isIcon) { options.fetch_format = 'auto'; options.quality = 'auto:good'; options.width = 400; options.crop = 'limit'; }
+        if (!isVideo && !isIcon) { options.fetch_format = 'auto'; options.quality = 'auto:good'; options.width = 800; options.crop = 'limit'; }
+        else if (isIcon) { options.fetch_format = 'auto'; options.quality = 'auto:good'; options.width = 600; options.crop = 'limit'; }
         const stream = cloudinary.uploader.upload_stream(options, (error, result) => { if (error) reject(error); else resolve(result); });
         stream.end(fileBuffer);
     });
 }
 
-// ================= API ROUTES =================
+// ================= SETTINGS =================
 app.get('/api/settings', async (req, res) => {
     try {
         let settings = await AppSettings.findOne();
@@ -92,48 +111,108 @@ app.get('/api/settings', async (req, res) => {
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-app.post('/api/admin/settings', upload.fields([
-    { name: 'offlineImg', maxCount: 1 }, { name: 'profileBanner', maxCount: 1 }, { name: 'supermoneyImg', maxCount: 1 },
-    { name: 'tabWeekly', maxCount: 1 }, { name: 'tabTravel', maxCount: 1 }, { name: 'tabValue365', maxCount: 1 }, { name: 'tabGifts', maxCount: 1 },
-    { name: 'iconAccount', maxCount: 1 }, { name: 'iconHelp', maxCount: 1 }, { name: 'iconCart', maxCount: 1 },
-    { name: 'catGrocery', maxCount: 1 }, { name: 'catBoy', maxCount: 1 }, { name: 'catChildren', maxCount: 1 }, { name: 'catMan', maxCount: 1 },
-    { name: 'catElectronics', maxCount: 1 }, { name: 'catFestival', maxCount: 1 }, { name: 'catDailyUses', maxCount: 1 }
-]), async (req, res) => {
+const settingsFields = IMAGE_KEYS.map(name => ({ name, maxCount: 1 })).concat([
+    { name: 'typoImage0', maxCount: 1 }, { name: 'typoCutout0', maxCount: 1 },
+    { name: 'typoImage1', maxCount: 1 }, { name: 'typoCutout1', maxCount: 1 },
+    { name: 'typoImage2', maxCount: 1 }, { name: 'typoCutout2', maxCount: 1 },
+    { name: 'typoHero0', maxCount: 1 }, { name: 'typoHero1', maxCount: 1 }, { name: 'typoHero2', maxCount: 1 }
+]);
+
+app.post('/api/admin/settings', upload.fields(settingsFields), async (req, res) => {
     try {
         let settings = await AppSettings.findOne();
         if (!settings) settings = new AppSettings();
-        
-        // Text Fields for Banners
-        if(req.body.dealBannerTitle) settings.dealBannerTitle = req.body.dealBannerTitle;
-        if(req.body.dealBannerProductIds !== undefined) settings.dealBannerProductIds = req.body.dealBannerProductIds;
-        if(req.body.keepShoppingTitle) settings.keepShoppingTitle = req.body.keepShoppingTitle;
-        if(req.body.keepShoppingProductIds !== undefined) settings.keepShoppingProductIds = req.body.keepShoppingProductIds;
 
-        const keys = ['offlineImg', 'profileBanner', 'supermoneyImg', 'tabWeekly', 'tabTravel', 'tabValue365', 'tabGifts', 'iconAccount', 'iconHelp', 'iconCart', 'catGrocery', 'catBoy', 'catChildren', 'catMan', 'catElectronics', 'catFestival', 'catDailyUses'];
-        
-        for (let key of keys) {
+        // Text fields
+        if (req.body.dealBannerTitle) settings.dealBannerTitle = req.body.dealBannerTitle;
+        if (req.body.dealBannerProductIds !== undefined) settings.dealBannerProductIds = req.body.dealBannerProductIds;
+        if (req.body.keepShoppingTitle) settings.keepShoppingTitle = req.body.keepShoppingTitle;
+        if (req.body.keepShoppingProductIds !== undefined) settings.keepShoppingProductIds = req.body.keepShoppingProductIds;
+
+        if (req.body.categoryBannerTitle !== undefined) {
+            settings.categoryBannerTitle = String(req.body.categoryBannerTitle).trim().slice(0, 30) || 'Fashion';
+        }
+        if (req.body.categoryBannerTarget !== undefined) {
+            const t = String(req.body.categoryBannerTarget).trim();
+            if (/^[a-z0-9_]{1,40}$/.test(t)) settings.categoryBannerTarget = t;
+        }
+
+        // Image uploads
+        for (const key of IMAGE_KEYS) {
             if (req.files && req.files[key]) {
-                const result = await uploadToCloudinary(req.files[key][0].buffer, req.files[key][0].mimetype, true);
+                const f = req.files[key][0];
+                if (!/^image\//.test(f.mimetype)) continue;
+                const result = await uploadToCloudinary(f.buffer, f.mimetype, true);
                 settings[key] = result.secure_url;
             }
         }
+
+        // Typography / photo banners
+        if (req.body.typoEnabled !== undefined) settings.typoEnabled = String(req.body.typoEnabled) === 'true';
+        if (req.body.typoSlots !== undefined) {
+            let incoming;
+            try { incoming = JSON.parse(req.body.typoSlots); } catch (e) { return res.status(400).json({ error: 'typoSlots JSON galat hai' }); }
+            if (!Array.isArray(incoming)) return res.status(400).json({ error: 'typoSlots list honi chahiye' });
+            const clean = (s, n = 200) => String(s == null ? '' : s).trim().slice(0, n);
+            const upImage = async f => {
+                if (!/^image\//.test(f.mimetype)) throw new Error('Typography banner me sirf image chalti hai');
+                return (await uploadToCloudinary(f.buffer, f.mimetype, true)).secure_url;
+            };
+            const slots = [];
+            for (let i = 0; i < 3; i++) {
+                const b = incoming[i] || {};
+                const old = (settings.typoSlots || [])[i] || {};
+                const slot = {
+                    enabled: !!b.enabled,
+                    headline: clean(b.headline), tagline: clean(b.tagline),
+                    highlight: /^#[0-9a-f]{6}$/i.test(String(b.highlight || '')) ? String(b.highlight) : '#2dff4f',
+                    category: clean(b.category, 40), productId: clean(b.productId, 40),
+                    layout: 'photo', priceText: clean(b.priceText, 60), tncText: clean(b.tncText, 80), labelText: clean(b.labelText, 20),
+                    imageUrl: b.removeImage ? '' : (old.imageUrl || ''),
+                    cutoutUrl: b.removeCutout ? '' : (old.cutoutUrl || ''),
+                    heroUrl: b.removeHero ? '' : (old.heroUrl || '')
+                };
+                const fImg = req.files && req.files['typoImage' + i];
+                const fCut = req.files && req.files['typoCutout' + i];
+                const fHero = req.files && req.files['typoHero' + i];
+                if (fImg) slot.imageUrl = await upImage(fImg[0]);
+                if (fCut) slot.cutoutUrl = await upImage(fCut[0]);
+                if (fHero) slot.heroUrl = await upImage(fHero[0]);
+                slots.push(slot);
+            }
+            settings.typoSlots = slots;
+            settings.typoBanners = slots.filter(s => s.enabled && s.heroUrl).map(s => {
+                const o = { headline: s.headline, tagline: s.tagline, highlight: s.highlight };
+                ['category', 'productId', 'imageUrl', 'cutoutUrl', 'heroUrl', 'priceText', 'tncText', 'labelText'].forEach(k => { if (s[k]) o[k] = s[k]; });
+                if (s.layout === 'photo') o.layout = 'photo';
+                return o;
+            });
+            settings.markModified('typoSlots');
+            settings.markModified('typoBanners');
+        }
+
         await settings.save();
         res.json({ success: true, settings });
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// ================= PUBLIC GET ROUTES =================
 app.get('/api/products', async (req, res) => {
-    try { const limit = parseInt(req.query.limit) || 50; res.json(await Product.find().sort({ _id: -1 }).limit(limit)); } 
-    catch (err) { res.status(500).json({ error: err.message }); }
+    try {
+        let limit = parseInt(req.query.limit);
+        if (!limit || limit < 1) limit = 500;
+        limit = Math.min(limit, 2000);
+        res.json(await Product.find().sort({ _id: -1 }).limit(limit));
+    } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 app.get('/api/banners', async (req, res) => {
-    try { res.json(await Banner.find().sort({ _id: -1 })); } 
+    try { res.json(await Banner.find().sort({ _id: -1 })); }
     catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 app.get('/api/orders', async (req, res) => {
-    try { res.json(await Order.find().sort({ _id: -1 })); } 
+    try { res.json(await Order.find().sort({ _id: -1 })); }
     catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -149,6 +228,7 @@ app.post('/api/order', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
+// ================= ADMIN: PRODUCTS =================
 app.post('/api/admin/product', upload.array('images', 5), async (req, res) => {
     try {
         const { name, price, oldPrice, category, description, timerHours, deliveryDate, stock } = req.body;
@@ -158,24 +238,55 @@ app.post('/api/admin/product', upload.array('images', 5), async (req, res) => {
                 const file = req.files[i];
                 const result = await uploadToCloudinary(file.buffer, file.mimetype, false);
                 images.push({ url: result.secure_url, public_id: result.public_id });
-                if(i === 0 && file.mimetype.startsWith('video')) mainMediaType = 'video';
+                if (i === 0 && file.mimetype.startsWith('video')) mainMediaType = 'video';
             }
         }
-        let timerEnd = (timerHours && timerHours > 0) ? Date.now() + (timerHours * 60 * 60 * 1000) : null;
-        const newProduct = new Product({ name, price, oldPrice, category, description, deliveryDate, stock, imageUrl: images[0]?.url, mediaType: mainMediaType, imagePublicId: images[0]?.public_id, additionalImages: images.slice(1).map(img => img.url), timerEnd: timerEnd });
+        const timerEnd = (timerHours && timerHours > 0) ? Date.now() + (timerHours * 60 * 60 * 1000) : null;
+        const newProduct = new Product({
+            name, price, oldPrice, category, description, deliveryDate, stock,
+            imageUrl: images[0]?.url, mediaType: mainMediaType, imagePublicId: images[0]?.public_id,
+            additionalImages: images.slice(1).map(img => img.url), timerEnd
+        });
         await newProduct.save();
         res.json({ success: true });
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-app.post('/api/admin/banner', upload.single('image'), async (req, res) => {
+// EDIT (pehle ye route tha hi nahi)
+app.put('/api/admin/product/:id', upload.array('images', 5), async (req, res) => {
     try {
-        const { type } = req.body;
-        if (!req.file) return res.status(400).json({ error: "No file provided" });
-        const result = await uploadToCloudinary(req.file.buffer, req.file.mimetype, false);
-        const mediaType = req.file.mimetype.startsWith('video') ? 'video' : 'image';
-        const newBanner = new Banner({ imageUrl: result.secure_url, mediaType: mediaType, imagePublicId: result.public_id, type: type || 'top' });
-        await newBanner.save();
+        const p = await Product.findById(req.params.id);
+        if (!p) return res.status(404).json({ error: 'Product not found' });
+
+        const { name, price, oldPrice, category, description, timerHours, deliveryDate, stock } = req.body;
+        if (name !== undefined) p.name = name;
+        if (price !== undefined && price !== '') p.price = Number(price);
+        if (oldPrice !== undefined) p.oldPrice = oldPrice === '' ? undefined : Number(oldPrice);
+        if (category) p.category = category;
+        if (description !== undefined) p.description = description;
+        if (deliveryDate !== undefined) p.deliveryDate = deliveryDate;
+        if (stock !== undefined && stock !== '') p.stock = Number(stock);
+        if (timerHours !== undefined && timerHours !== '') {
+            const h = Number(timerHours);
+            p.timerEnd = h > 0 ? Date.now() + h * 60 * 60 * 1000 : null;
+        }
+
+        if (req.files && req.files.length > 0) {
+            const images = [];
+            for (const file of req.files) {
+                const result = await uploadToCloudinary(file.buffer, file.mimetype, false);
+                images.push({ url: result.secure_url, public_id: result.public_id, video: file.mimetype.startsWith('video') });
+            }
+            if (p.imagePublicId) {
+                await cloudinary.uploader.destroy(p.imagePublicId, { resource_type: p.mediaType === 'video' ? 'video' : 'image' }).catch(() => {});
+            }
+            p.imageUrl = images[0].url;
+            p.imagePublicId = images[0].public_id;
+            p.mediaType = images[0].video ? 'video' : 'image';
+            p.additionalImages = images.slice(1).map(i => i.url);
+        }
+
+        await p.save();
         res.json({ success: true });
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -191,6 +302,19 @@ app.delete('/api/admin/product/:id', async (req, res) => {
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// ================= ADMIN: BANNERS =================
+app.post('/api/admin/banner', upload.single('image'), async (req, res) => {
+    try {
+        const { type } = req.body;
+        if (!req.file) return res.status(400).json({ error: "No file provided" });
+        const result = await uploadToCloudinary(req.file.buffer, req.file.mimetype, false);
+        const mediaType = req.file.mimetype.startsWith('video') ? 'video' : 'image';
+        const newBanner = new Banner({ imageUrl: result.secure_url, mediaType, imagePublicId: result.public_id, type: type || 'top' });
+        await newBanner.save();
+        res.json({ success: true });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 app.delete('/api/admin/banner/:id', async (req, res) => {
     try {
         const banner = await Banner.findById(req.params.id);
@@ -202,6 +326,7 @@ app.delete('/api/admin/banner/:id', async (req, res) => {
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
+// ================= FALLBACK =================
 app.get(/.*/, (req, res) => {
     if (!req.path.startsWith('/api')) {
         res.sendFile(path.join(__dirname, 'public', 'index.html'));
