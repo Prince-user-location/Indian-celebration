@@ -3,7 +3,7 @@
 
 html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 body.cat-body {
-    position: fixed; inset: 0;              /* page kabhi scroll nahi hoga */
+    position: fixed; inset: 0;
     height: 100vh; height: 100dvh;
     display: flex; flex-direction: column;
     background: #fff; color: #212121;
@@ -88,6 +88,23 @@ body.cat-body {
 .section-title { font-size: 18px; font-weight: 700; margin: 10px 0 12px; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; margin-bottom: 20px; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; margin-bottom: 20px; }
+
+/* SUB CATEGORY CHIPS */
+.sub-chips {
+    position: sticky; top: -16px; z-index: 5;
+    display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+    margin: 0 -12px 12px; padding: 8px 12px;
+    background: #fff;
+}
+.sub-chips::-webkit-scrollbar { display: none; }
+.sub-chip {
+    flex: none; padding: 8px 14px; border: 1px solid #d9dde3; border-radius: 20px;
+    background: #fff; color: #212121; font: inherit; font-size: 12px; font-weight: 600;
+    line-height: 1.2; text-align: center; white-space: nowrap; cursor: pointer;
+}
+.sub-chip small { display: block; font-size: 10px; font-weight: 500; color: #878787; margin-top: 2px; }
+.sub-chip.active { background: #2874f0; border-color: #2874f0; color: #fff; }
+.sub-chip.active small { color: #dbe7ff; }
 
 .spotlight-card {
     position: relative; overflow: hidden; width: 100%; padding: 12px 6px 20px;

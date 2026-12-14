@@ -6,6 +6,7 @@ const compression = require('compression');
 const path = require('path');
 const multer = require('multer');
 const cloudinary = require('cloudinary').v2;
+
 const app = express();
 const PORT = process.env.PORT || 5000;
 
@@ -22,7 +23,10 @@ app.use(compression());
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1d' }));
+app.use(express.static(path.join(__dirname, 'public'), {
+    maxAge: '1d',
+    setHeaders: (res, fp) => { if (/\.(html|css|js)$/.test(fp)) res.setHeader('Cache-Control', 'no-cache'); }
+}));
 app.use('/api/auth', require('./microservices/gateway/authProxy')());
 
 // ===== ADMIN PROTECTION (ADMIN_KEY .env mein set ho tabhi chalega) =====
@@ -86,7 +90,11 @@ const settingsDef = {
 
     typoEnabled: { type: Boolean, default: true },
     typoSlots: { type: [mongoose.Schema.Types.Mixed], default: [] },
-    typoBanners: { type: [mongoose.Schema.Types.Mixed], default: [] }
+    typoBanners: { type: [mongoose.Schema.Types.Mixed], default: [] },
+
+    // Grid Cards (home ke neeche Amazon jaisa 3x3). Products: category grid1 / grid2 / grid3
+    gridCardsEnabled: { type: Boolean, default: true },
+    gridCards: { type: [mongoose.Schema.Types.Mixed], default: [] }
 };
 IMAGE_KEYS.forEach(k => { if (!settingsDef[k]) settingsDef[k] = { type: String, default: "" }; });
 const AppSettings = mongoose.model('AppSettings', new mongoose.Schema(settingsDef));
@@ -191,6 +199,24 @@ app.post('/api/admin/settings', upload.fields(settingsFields), async (req, res) 
             settings.markModified('typoBanners');
         }
 
+        // Grid Cards: sirf title, arrow category aur on/off. Products grid1/grid2/grid3 tab se aate hain
+        if (req.body.gridCardsEnabled !== undefined) settings.gridCardsEnabled = String(req.body.gridCardsEnabled) === 'true';
+        if (req.body.gridCards !== undefined) {
+            let incoming;
+            try { incoming = JSON.parse(req.body.gridCards); } catch (e) { return res.status(400).json({ error: 'gridCards JSON galat hai' }); }
+            if (!Array.isArray(incoming)) return res.status(400).json({ error: 'gridCards list honi chahiye' });
+            settings.gridCards = incoming.slice(0, 3).map(g => {
+                g = g || {};
+                const cat = String(g.category || '').trim();
+                return {
+                    enabled: !!g.enabled,
+                    title: String(g.title || '').trim().slice(0, 80),
+                    category: /^[a-z0-9_]{1,40}$/.test(cat) ? cat : ''
+                };
+            });
+            settings.markModified('gridCards');
+        }
+
         await settings.save();
         res.json({ success: true, settings });
     } catch (err) { res.status(500).json({ error: err.message }); }
@@ -252,7 +278,7 @@ app.post('/api/admin/product', upload.array('images', 5), async (req, res) => {
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
-// EDIT (pehle ye route tha hi nahi)
+// EDIT
 app.put('/api/admin/product/:id', upload.array('images', 5), async (req, res) => {
     try {
         const p = await Product.findById(req.params.id);

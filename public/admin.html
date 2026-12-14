@@ -134,6 +134,7 @@
                 </div>
 
                 <div id="typoCard"></div>
+                <div id="gridCardsCard"></div>
                 <div class="settings-grid" id="settingsGrid"></div>
                 <button class="btn-save-settings" id="btnSaveSettings" onclick="saveSettings()">Save All Settings</button>
             </div>
@@ -213,10 +214,15 @@
             { id: 'women_activewear', label: 'Activewear' },
             { id: 'women_clothing', label: 'Women Cloth' },
             { id: 'lingerie_nightwear', label: 'Lingerie' },
-            { id: 'women_innerwear', label: 'Innerwear' }
+            { id: 'women_innerwear', label: 'Innerwear' },
+            { id: 'grid1', label: '🔲 Grid Card 1' },
+            { id: 'grid2', label: '🔲 Grid Card 2' },
+            { id: 'grid3', label: '🔲 Grid Card 3' }
         ];
         const SPECIAL_TABS = ['orders', 'banner', 'halfbanner', 'settings'];
         const PRODUCT_TABS = TABS.filter(t => !SPECIAL_TABS.includes(t.id));
+        // Arrow (>) ki category list me grid tabs nahi aate
+        const ARROW_TABS = PRODUCT_TABS.filter(t => !t.id.startsWith('grid'));
 
         /* ===== SETTINGS IMAGE LIST (fetch + save dono yahi use karte hain) ===== */
         const iconConfigs = [
@@ -277,7 +283,7 @@
             $('tabsContainer').innerHTML = TABS.map(t =>
                 `<div class="tab-item" data-tab="${t.id}" onclick="switchTab('${t.id}')">${esc(t.label)}</div>`).join('');
             const sel = $('input_categoryBannerTarget');
-            sel.innerHTML = PRODUCT_TABS.map(t => `<option value="${t.id}">${esc(t.label)}</option>`).join('');
+            sel.innerHTML = ARROW_TABS.map(t => `<option value="${t.id}">${esc(t.label)}</option>`).join('');
         }
 
         async function switchTab(tab) {
@@ -431,6 +437,7 @@
                         </div>`;
                 }).join('');
                 renderTypoCard();
+                renderGridCard();
             } catch (e) { console.error(e); alert("Error loading settings"); }
         }
 
@@ -453,6 +460,7 @@
             formData.append('categoryBannerTitle', $('input_categoryBannerTitle').value);
             formData.append('categoryBannerTarget', $('input_categoryBannerTarget').value);
             appendTypo(formData);
+            appendGrid(formData);
 
             IMAGE_KEYS.forEach(key => {
                 const fi = $(`input_${key}`);
@@ -559,6 +567,46 @@
                 const h = v('typo_hero_' + i);
                 if (h && h.files.length) fd.append('typoHero' + i, h.files[0]);
             });
+        }
+
+        /* ===== GRID CARDS: title + arrow (products "Grid Card" tabs se upload hote hain) ===== */
+        function renderGridCard() {
+            const host = $('gridCardsCard');
+            if (!host) return;
+            const saved = Array.isArray(appSettings.gridCards) ? appSettings.gridCards : [];
+            const secs = [0, 1, 2].map(i => Object.assign({ enabled: false, title: '', category: '' }, saved[i] || {}));
+            const catOpts = '<option value="">— koi arrow nahi —</option>' +
+                ARROW_TABS.map(t => `<option value="${esc(t.id)}">${esc(t.label)}</option>`).join('');
+            const slotHtml = i => `
+                <div style="border:1px solid #e2e8f0; border-radius:10px; padding:12px; margin-top:12px;">
+                    <label style="display:flex; align-items:center; gap:8px; font-size:14px; color:#0b2240;"><input type="checkbox" id="grid_on_${i}"> Card ${i + 1} dikhao</label>
+                    <div class="form-group" style="margin-top:10px;"><label>Card ka title</label><input type="text" id="grid_title_${i}" maxlength="80" placeholder="Up to 60% off | Top self-care essentials"></div>
+                    <div class="form-group"><label>Arrow (&gt;) kaun si category kholega</label><select id="grid_cat_${i}">${catOpts}</select></div>
+                </div>`;
+            host.innerHTML = `
+                <div class="card-box">
+                    <h3>Grid Cards (Amazon jaisa 3 × 3)</h3>
+                    <p class="hint">Product upload karne ke liye upar ke tabs "🔲 Grid Card 1 / 2 / 3" kholo aur "+ Add New" dabao. Har card mein sabse naye 9 product dikhte hain. Yahan sirf title aur arrow set hota hai.</p>
+                    <label style="display:flex; align-items:center; gap:8px; font-size:14px; margin-top:10px; color:#0b2240;"><input type="checkbox" id="grid_master"> Grid cards home par dikhao</label>
+                    ${[0, 1, 2].map(slotHtml).join('')}
+                </div>`;
+            $('grid_master').checked = appSettings.gridCardsEnabled !== false;
+            secs.forEach((s, i) => {
+                $('grid_on_' + i).checked = !!s.enabled;
+                $('grid_title_' + i).value = s.title || '';
+                $('grid_cat_' + i).value = s.category || '';
+            });
+        }
+
+        function appendGrid(fd) {
+            if (!$('grid_master')) return;
+            const secs = [0, 1, 2].map(i => ({
+                enabled: $('grid_on_' + i).checked,
+                title: $('grid_title_' + i).value,
+                category: $('grid_cat_' + i).value
+            }));
+            fd.append('gridCards', JSON.stringify(secs));
+            fd.append('gridCardsEnabled', $('grid_master').checked ? 'true' : 'false');
         }
 
         /* ===== LIST ===== */

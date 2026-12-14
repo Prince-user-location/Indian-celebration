@@ -1,0 +1,14 @@
+#gridCardsHost { padding: 0 12px 100px; }
+
+/* card: koi border, shadow ya box nahi */
+.gc-card { background: transparent !important; border: 0 !important; border-radius: 0; box-shadow: none !important; padding: 12px 2px 4px; margin: 10px 0; }
+.gc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.gc-title { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.25; color: #111; overflow-wrap: anywhere; }
+.gc-arrow { flex: none; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: #111; text-decoration: none; }
+
+.gc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+/* tile: photo poore tile ko bharti hai, safed border nahi */
+.gc-tile { display: block; aspect-ratio: 1 / 1; background: #f3f4f4; border: 0 !important; border-radius: 12px; overflow: hidden; padding: 0; margin: 0; text-decoration: none; outline: none; -webkit-tap-highlight-color: transparent; }
+.gc-tile img { display: block; width: 100%; height: 100%; object-fit: cover; border: 0 !important; padding: 0 !important; margin: 0; background: transparent !important; box-shadow: none !important; }
+.gc-tile:active { opacity: .85; }
