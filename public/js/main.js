@@ -261,7 +261,7 @@ const fetchWithTimeout = (url, options = {}, timeout = 15000) => {
 async function loadData(retryCount = 0) {
     try {
         const [prodRes, bannerRes, settingsRes] = await Promise.all([
-            fetchWithTimeout(`${API_URL}/api/products?limit=40`),
+            fetchWithTimeout(`${API_URL}/api/products?limit=40&home=1`),
             fetchWithTimeout(`${API_URL}/api/banners`),
             fetchWithTimeout(`${API_URL}/api/settings`)
         ]);

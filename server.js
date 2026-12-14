@@ -228,7 +228,15 @@ app.get('/api/products', async (req, res) => {
         let limit = parseInt(req.query.limit);
         if (!limit || limit < 1) limit = 500;
         limit = Math.min(limit, 2000);
-        res.json(await Product.find().sort({ _id: -1 }).limit(limit));
+        const isHome = req.query.home === '1';
+        const q = isHome ? { category: { $nin: ['grid1', 'grid2', 'grid3'] } } : {};
+        if (isHome) {
+            // home: har category ke sabse naye 8 products
+            const all = await Product.find(q).sort({ _id: -1 }).limit(2000);
+            const count = {};
+            return res.json(all.filter(p => { count[p.category] = (count[p.category] || 0) + 1; return count[p.category] <= 8; }));
+        }
+        res.json(await Product.find(q).sort({ _id: -1 }).limit(limit));
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
