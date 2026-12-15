@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Payment test</title>
+<style>body{font-family:sans-serif;padding:16px;max-width:520px;margin:auto}button{width:100%;padding:14px;font-size:16px;margin:8px 0;border:0;border-radius:8px;background:#6366f1;color:#fff}pre{background:#f1f5f9;padding:10px;border-radius:8px;white-space:pre-wrap;word-break:break-all;font-size:12px}input{width:100%;padding:10px;font-size:14px;box-sizing:border-box}</style></head>
+<body>
+<h2>Payment test</h2>
+<label>Order ID (har test par naya)</label><input id="oid">
+<button id="go">Pay (amount stub se aata hai)</button>
+<button id="st" style="background:#64748b">Status dekho</button>
+<pre id="log">Ready.</pre>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+var $ = function (i) { return document.getElementById(i); };
+$('oid').value = 'ORD-TEST-' + Date.now();
+function log(m) { $('log').textContent += '\n' + (typeof m === 'string' ? m : JSON.stringify(m)); }
+var token = '';
+async function getToken() { if (!token) { token = (await (await fetch('/dev/token')).json()).token; } }
+async function api(path, method, body) {
+  var r = await fetch(path, { method: method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: body ? JSON.stringify(body) : undefined });
+  return { status: r.status, data: await r.json().catch(function () { return {}; }) };
+}
+$('go').onclick = async function () {
+  try {
+    await getToken();
+    var c = await api('/payments/create', 'POST', { orderId: $('oid').value.trim() });
+    log('create: ' + c.status);
+    if (c.status !== 200) { log(c.data); return; }
+    var d = c.data;
+    log('razorpayOrderId: ' + d.razorpayOrderId + ' | paise: ' + d.amount);
+    if (d.amount !== 100 && !confirm('Amount ' + (d.amount / 100) + ' rupees hai. Pay karna hai?')) { log('Cancel kiya'); return; }
+    var rz = new Razorpay({
+      key: d.keyId, order_id: d.razorpayOrderId, amount: d.amount, currency: d.currency,
+      name: 'PremifyS Shop', description: $('oid').value,
+      handler: async function (resp) {
+        log('Razorpay se payment mila: ' + resp.razorpay_payment_id);
+        var v = await api('/payments/verify', 'POST', resp);
+        log('verify: ' + v.status + ' ' + JSON.stringify(v.data));
+      }
+    });
+    rz.on('payment.failed', function (e) { log('FAILED: ' + (e.error && e.error.description)); });
+    rz.open();
+  } catch (e) { log('error: ' + e.message); }
+};
+$('st').onclick = async function () {
+  await getToken();
+  var s = await api('/payments/order/' + encodeURIComponent($('oid').value.trim()), 'GET');
+  log('status: ' + s.status + ' ' + JSON.stringify(s.data));
+};
+</script></body></html>

@@ -6,7 +6,7 @@ const compression = require('compression');
 const path = require('path');
 const multer = require('multer');
 const cloudinary = require('cloudinary').v2;
-
+const CATALOG = require('./public/js/categories.js');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
@@ -21,13 +21,15 @@ const upload = multer({ storage: storage, limits: { fileSize: 50 * 1024 * 1024 }
 
 app.use(compression());
 app.use(cors());
+app.use('/api', (req, res, next) => {
+    if (req.method === 'GET') res.set('Cache-Control', 'no-store');
+    next();
+});
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
-app.use(express.static(path.join(__dirname, 'public'), {
-    maxAge: '1d',
-    setHeaders: (res, fp) => { if (/\.(html|css|js)$/.test(fp)) res.setHeader('Cache-Control', 'no-cache'); }
-}));
+app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1d' }));
 app.use('/api/auth', require('./microservices/gateway/authProxy')());
+app.use('/api/payments', require('./microservices/gateway/paymentProxy')());
 
 // ===== ADMIN PROTECTION (ADMIN_KEY .env mein set ho tabhi chalega) =====
 app.use('/api/admin', (req, res, next) => {
@@ -44,6 +46,8 @@ mongoose.connect(process.env.MONGO_URI)
 // ================= SCHEMAS =================
 const Product = mongoose.model('Product', new mongoose.Schema({
     name: String, price: Number, oldPrice: Number, category: String,
+    subCategory: { type: String, default: '' },
+    sizes: { type: [String], default: [] },
     description: String, timerEnd: Number, deliveryDate: String,
     imageUrl: String, mediaType: { type: String, default: 'image' },
     imagePublicId: String, additionalImages: [String],
@@ -57,22 +61,18 @@ const Banner = mongoose.model('Banner', new mongoose.Schema({
 
 const Order = mongoose.model('Order', new mongoose.Schema({
     id: String, user: String, cart: String, total: Number, address: String, utr: String, paymentProof: String,
+    userId: String, paymentMethod: String, paymentStatus: { type: String, default: 'unpaid' }, razorpayPaymentId: String,
     status: { type: String, default: 'Pending Verification' },
     tracking: { type: Object, default: { "Order Placed": new Date().toLocaleString('en-IN') } },
     exactTime: { type: String, default: new Date().toLocaleString('en-IN') }
 }));
 
-// Admin se upload hone wali sab images (schema, multer aur save loop teeno yahi list use karte hain)
-const IMAGE_KEYS = [
-    'offlineImg', 'profileBanner', 'supermoneyImg',
-    'categoryBannerImg',
+const BASE_IMAGE_KEYS = [
+    'offlineImg', 'profileBanner', 'supermoneyImg', 'categoryBannerImg',
     'tabWeekly', 'tabTravel', 'tabValue365', 'tabGifts',
-    'iconAccount', 'iconHelp', 'iconCart',
-    'catGrocery', 'catBoy', 'catChildren', 'catMan',
-    'catMenShoes', 'catWomenShoes', 'catChildrenShoes', 'catGym', 'catToy',
-    'catElectronics', 'catFestival', 'catDailyUses',
-    'catHomeKitchen', 'catRoomDecoration', 'catWomenActive', 'catWomenClothing', 'catLingerie', 'catWomenInner'
+    'iconAccount', 'iconHelp', 'iconCart'
 ];
+const IMAGE_KEYS = Array.from(new Set(BASE_IMAGE_KEYS.concat(CATALOG.categories.map(c => c.iconKey))));
 
 const settingsDef = {
     offlineImg: { type: String, default: "https://cdn-icons-png.flaticon.com/512/5779/5779125.png" },
@@ -84,17 +84,12 @@ const settingsDef = {
     keepShoppingTitle: { type: String, default: "Keep shopping for you" },
     keepShoppingProductIds: { type: String, default: "" },
 
-    // Category page ka chota banner
     categoryBannerTitle: { type: String, default: "Fashion" },
     categoryBannerTarget: { type: String, default: "women_clothing" },
 
     typoEnabled: { type: Boolean, default: true },
     typoSlots: { type: [mongoose.Schema.Types.Mixed], default: [] },
-    typoBanners: { type: [mongoose.Schema.Types.Mixed], default: [] },
-
-    // Grid Cards (home ke neeche Amazon jaisa 3x3). Products: category grid1 / grid2 / grid3
-    gridCardsEnabled: { type: Boolean, default: true },
-    gridCards: { type: [mongoose.Schema.Types.Mixed], default: [] }
+    typoBanners: { type: [mongoose.Schema.Types.Mixed], default: [] }
 };
 IMAGE_KEYS.forEach(k => { if (!settingsDef[k]) settingsDef[k] = { type: String, default: "" }; });
 const AppSettings = mongoose.model('AppSettings', new mongoose.Schema(settingsDef));
@@ -108,6 +103,16 @@ function uploadToCloudinary(fileBuffer, mimetype, isIcon = false) {
         const stream = cloudinary.uploader.upload_stream(options, (error, result) => { if (error) reject(error); else resolve(result); });
         stream.end(fileBuffer);
     });
+}
+
+function parseSizes(v) {
+    if (!v) return [];
+    return String(v).split(',').map(s => s.trim().slice(0, 24)).filter(Boolean).slice(0, 30);
+}
+
+function cleanSub(v) {
+    const s = String(v || '').trim();
+    return /^[a-z0-9_]{0,40}$/.test(s) ? s : '';
 }
 
 // ================= SETTINGS =================
@@ -131,7 +136,6 @@ app.post('/api/admin/settings', upload.fields(settingsFields), async (req, res) 
         let settings = await AppSettings.findOne();
         if (!settings) settings = new AppSettings();
 
-        // Text fields
         if (req.body.dealBannerTitle) settings.dealBannerTitle = req.body.dealBannerTitle;
         if (req.body.dealBannerProductIds !== undefined) settings.dealBannerProductIds = req.body.dealBannerProductIds;
         if (req.body.keepShoppingTitle) settings.keepShoppingTitle = req.body.keepShoppingTitle;
@@ -145,7 +149,6 @@ app.post('/api/admin/settings', upload.fields(settingsFields), async (req, res) 
             if (/^[a-z0-9_]{1,40}$/.test(t)) settings.categoryBannerTarget = t;
         }
 
-        // Image uploads
         for (const key of IMAGE_KEYS) {
             if (req.files && req.files[key]) {
                 const f = req.files[key][0];
@@ -155,7 +158,6 @@ app.post('/api/admin/settings', upload.fields(settingsFields), async (req, res) 
             }
         }
 
-        // Typography / photo banners
         if (req.body.typoEnabled !== undefined) settings.typoEnabled = String(req.body.typoEnabled) === 'true';
         if (req.body.typoSlots !== undefined) {
             let incoming;
@@ -199,27 +201,9 @@ app.post('/api/admin/settings', upload.fields(settingsFields), async (req, res) 
             settings.markModified('typoBanners');
         }
 
-        // Grid Cards: sirf title, arrow category aur on/off. Products grid1/grid2/grid3 tab se aate hain
-        if (req.body.gridCardsEnabled !== undefined) settings.gridCardsEnabled = String(req.body.gridCardsEnabled) === 'true';
-        if (req.body.gridCards !== undefined) {
-            let incoming;
-            try { incoming = JSON.parse(req.body.gridCards); } catch (e) { return res.status(400).json({ error: 'gridCards JSON galat hai' }); }
-            if (!Array.isArray(incoming)) return res.status(400).json({ error: 'gridCards list honi chahiye' });
-            settings.gridCards = incoming.slice(0, 3).map(g => {
-                g = g || {};
-                const cat = String(g.category || '').trim();
-                return {
-                    enabled: !!g.enabled,
-                    title: String(g.title || '').trim().slice(0, 80),
-                    category: /^[a-z0-9_]{1,40}$/.test(cat) ? cat : ''
-                };
-            });
-            settings.markModified('gridCards');
-        }
-
         await settings.save();
         res.json({ success: true, settings });
-    } catch (err) { res.status(500).json({ error: err.message }); }
+    } catch (err) { console.error('SETTINGS SAVE ERROR:', err); res.status(500).json({ error: err.message }); }
 });
 
 // ================= PUBLIC GET ROUTES =================
@@ -228,15 +212,7 @@ app.get('/api/products', async (req, res) => {
         let limit = parseInt(req.query.limit);
         if (!limit || limit < 1) limit = 500;
         limit = Math.min(limit, 2000);
-        const isHome = req.query.home === '1';
-        const q = isHome ? { category: { $nin: ['grid1', 'grid2', 'grid3'] } } : {};
-        if (isHome) {
-            // home: har category ke sabse naye 8 products
-            const all = await Product.find(q).sort({ _id: -1 }).limit(2000);
-            const count = {};
-            return res.json(all.filter(p => { count[p.category] = (count[p.category] || 0) + 1; return count[p.category] <= 8; }));
-        }
-        res.json(await Product.find(q).sort({ _id: -1 }).limit(limit));
+        res.json(await Product.find().sort({ _id: -1 }).limit(limit));
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -265,7 +241,7 @@ app.post('/api/order', async (req, res) => {
 // ================= ADMIN: PRODUCTS =================
 app.post('/api/admin/product', upload.array('images', 5), async (req, res) => {
     try {
-        const { name, price, oldPrice, category, description, timerHours, deliveryDate, stock } = req.body;
+        const { name, price, oldPrice, category, subCategory, description, timerHours, deliveryDate, stock } = req.body;
         let images = []; let mainMediaType = 'image';
         if (req.files && req.files.length > 0) {
             for (let i = 0; i < req.files.length; i++) {
@@ -277,26 +253,30 @@ app.post('/api/admin/product', upload.array('images', 5), async (req, res) => {
         }
         const timerEnd = (timerHours && timerHours > 0) ? Date.now() + (timerHours * 60 * 60 * 1000) : null;
         const newProduct = new Product({
-            name, price, oldPrice, category, description, deliveryDate, stock,
+            name, price, oldPrice, category,
+            subCategory: cleanSub(subCategory),
+            sizes: parseSizes(req.body.sizes),
+            description, deliveryDate, stock,
             imageUrl: images[0]?.url, mediaType: mainMediaType, imagePublicId: images[0]?.public_id,
             additionalImages: images.slice(1).map(img => img.url), timerEnd
         });
         await newProduct.save();
         res.json({ success: true });
-    } catch (err) { res.status(500).json({ error: err.message }); }
+    } catch (err) { console.error('PRODUCT SAVE ERROR:', err); res.status(500).json({ error: err.message }); }
 });
 
-// EDIT
 app.put('/api/admin/product/:id', upload.array('images', 5), async (req, res) => {
     try {
         const p = await Product.findById(req.params.id);
         if (!p) return res.status(404).json({ error: 'Product not found' });
 
-        const { name, price, oldPrice, category, description, timerHours, deliveryDate, stock } = req.body;
+        const { name, price, oldPrice, category, subCategory, description, timerHours, deliveryDate, stock } = req.body;
         if (name !== undefined) p.name = name;
         if (price !== undefined && price !== '') p.price = Number(price);
         if (oldPrice !== undefined) p.oldPrice = oldPrice === '' ? undefined : Number(oldPrice);
         if (category) p.category = category;
+        if (subCategory !== undefined) p.subCategory = cleanSub(subCategory);
+        if (req.body.sizes !== undefined) p.sizes = parseSizes(req.body.sizes);
         if (description !== undefined) p.description = description;
         if (deliveryDate !== undefined) p.deliveryDate = deliveryDate;
         if (stock !== undefined && stock !== '') p.stock = Number(stock);
@@ -322,7 +302,7 @@ app.put('/api/admin/product/:id', upload.array('images', 5), async (req, res) =>
 
         await p.save();
         res.json({ success: true });
-    } catch (err) { res.status(500).json({ error: err.message }); }
+    } catch (err) { console.error('PRODUCT SAVE ERROR:', err); res.status(500).json({ error: err.message }); }
 });
 
 app.delete('/api/admin/product/:id', async (req, res) => {
@@ -359,6 +339,14 @@ app.delete('/api/admin/banner/:id', async (req, res) => {
         res.json({ success: true });
     } catch (err) { res.status(500).json({ error: err.message }); }
 });
+
+// ================= ERROR HANDLER =================
+app.use((err, req, res, next) => {
+    console.error('❌', req.method, req.originalUrl, '→', err.message);
+    res.status(err.status || 500).json({ error: err.message });
+});
+
+require('./microservices/gateway/orderPay')(app, { Order, Product });
 
 // ================= FALLBACK =================
 app.get(/.*/, (req, res) => {

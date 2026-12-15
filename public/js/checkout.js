@@ -245,6 +245,7 @@
         const t = totalsFor(state.items);
         const upiOk = !!String(CFG.upiId || '').trim();
         const rec = [];
+        rec.push(payOption('online', 'Pay online (UPI, Cards, Net Banking)', 'Razorpay se secure payment'));
         rec.push(payOption('upi', 'Pay by any UPI App', upiOk ? 'Google Pay, PhonePe, Paytm and more' : 'UPI abhi set nahi hai', !upiOk));
         const more = [];
         if (CFG.codEnabled) more.push(payOption('cod', 'Cash on Delivery / Pay on Delivery', 'Order ke saath aane par pay karo'));
@@ -297,7 +298,7 @@
 
     function viewConfirm() {
         const t = totalsFor(state.items);
-        const payName = state.pay === 'upi' ? 'UPI (any UPI app)' : 'Cash on Delivery';
+        const payName = state.pay === 'upi' ? 'UPI (any UPI app)' : state.pay === 'online' ? 'Online payment (UPI / Card / Net Banking)' : 'Cash on Delivery';
         const gone = state.items.filter(i => !isAvailable(i));
         return `
         <section class="k-sec">
@@ -317,7 +318,7 @@
             </div>
             <div class="k-break">${breakdownHtml(t)}</div>
             ${t.saved > 0 ? `<div class="k-saved">${money(t.saved).replace('.00', '')} saved</div>` : ''}
-            ${state.pay === 'upi' ? upiPanel(t) : '<div class="k-card k-cod">Delivery par <b>' + money(t.order) + '</b> pay karna hoga.</div>'}
+            ${state.pay === 'upi' ? upiPanel(t) : state.pay === 'online' ? '<div class="k-card k-cod">Abhi <b>' + money(t.order) + '</b> secure online pay karoge (Razorpay).</div>' : '<div class="k-card k-cod">Delivery par <b>' + money(t.order) + '</b> pay karna hoga.</div>'}
             <div class="k-why" id="kWhy"></div>
             <button class="k-btn k-yellow" id="kPlace" type="button" data-act="place">Place your order</button>
             <p class="k-terms">Order place karke aap hamari terms se sehmat hain.</p>
@@ -331,7 +332,7 @@
             <div class="k-done-ic">${CHECK}</div>
             <h2 class="k-h">Order placed, thank you!</h2>
             <div class="k-done-id">Order ID: <b>${esc(d.orderId)}</b></div>
-            <p class="k-muted">${d.count} item${d.count > 1 ? 's' : ''} · ${money(d.total)} · ${d.pay === 'upi' ? 'UPI' : 'Cash on Delivery'}</p>
+            <p class="k-muted">${d.count} item${d.count > 1 ? 's' : ''} · ${money(d.total)} · ${d.pay === 'online' ? 'Paid online' : d.pay === 'upi' ? 'UPI' : 'Cash on Delivery'}</p>
             <p class="k-muted">Expected delivery: <b>${esc(d.date)}</b></p>
             ${d.pay === 'upi' ? '<p class="k-muted">Hum aapka payment verify karke order confirm karenge.</p>' : ''}
             <a class="k-btn k-yellow" href="my-orders.html">View my orders</a>
@@ -391,6 +392,7 @@
         const miss = missingForPlace();
         if (miss.length) { toast(miss[0]); return; }
         state.placing = true; updatePlaceBtn();
+        if (state.pay === 'online') return placeOnline();
         const payload = buildOrderPayload({ items: state.items, address: selectedAddress(), pay: state.pay, utr: state.utr, proof: state.proof, userId: state.userId });
         try {
             const res = await fetch('/api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
@@ -401,6 +403,78 @@
         } catch (e) {
             state.placing = false; updatePlaceBtn();
             toast('Order nahi ho paya. Net check karke dobara try karo.');
+        }
+    }
+
+        /* ---------------- ONLINE PAYMENT (Razorpay via payment-service) ---------------- */
+    function psToken() {
+        let s = null;
+        try { s = JSON.parse(localStorage.getItem('ps_session')); } catch (e) { s = null; }
+        if (!s) return '';
+        const t = String(s.accessToken || s.access || s.token || (s.tokens && (s.tokens.accessToken || s.tokens.access)) || '');
+        try {
+            const p = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+            if (p.exp && p.exp * 1000 < Date.now() + 20000) return '';
+        } catch (e) { return ''; }
+        return t;
+    }
+    function loadRazorpay() {
+        return new Promise((resolve, reject) => {
+            if (window.Razorpay) return resolve();
+            const sc = document.createElement('script');
+            sc.src = 'https://checkout.razorpay.com/v1/checkout.js';
+            sc.onload = () => resolve();
+            sc.onerror = () => reject(new Error('Razorpay load nahi hua'));
+            document.head.appendChild(sc);
+        });
+    }
+    async function postJson(url, token, body) {
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
+        let d = {};
+        try { d = await r.json(); } catch (e) { d = {}; }
+        return { ok: r.ok, status: r.status, data: d };
+    }
+    async function placeOnline() {
+        const fail = (m) => { state.placing = false; updatePlaceBtn(); toast(m); };
+        const tok = psToken();
+        if (!tok) {
+            state.placing = false; updatePlaceBtn();
+            try { localStorage.setItem('diwali_return_to', 'checkout.html'); } catch (e) { /* ignore */ }
+            toast('Online payment ke liye pehle login karo');
+            setTimeout(() => { window.location.href = 'signin.html'; }, 1200);
+            return;
+        }
+        const t = totalsFor(state.items);
+        let orderId = '';
+        try {
+            const o = await postJson('/api/order/online', tok, { items: t.sel.map(i => ({ _id: i._id, qty: i.qty })), address: composeAddress(selectedAddress()), user: state.userId });
+            if (!o.ok || !o.data.success) return fail(o.data.error || 'Order nahi bana');
+            orderId = o.data.orderId;
+            if (Math.abs(Number(o.data.total) - Number(t.order)) > 0.5 && !window.confirm('Total ' + money(o.data.total) + ' hoga (screen par ' + money(t.order) + ' tha). Aage badhein?')) return fail('Payment roki gayi');
+            const c = await postJson('/api/payments/create', tok, { orderId });
+            if (!c.ok) return fail(c.data.message || 'Payment shuru nahi hui');
+            await loadRazorpay();
+            await new Promise((resolve, reject) => {
+                let got = false;
+                const rz = new window.Razorpay({
+                    key: c.data.keyId, order_id: c.data.razorpayOrderId, amount: c.data.amount, currency: c.data.currency,
+                    name: 'PremifyS Shop', description: 'Order ' + orderId,
+                    handler: async (resp) => {
+                        got = true;
+                        try {
+                            const v = await postJson('/api/payments/verify', tok, resp);
+                            if (!v.ok || v.data.status !== 'paid') throw new Error(v.data.message || 'Payment verify nahi hui');
+                            resolve();
+                        } catch (e) { reject(e); }
+                    },
+                    modal: { ondismiss: () => { if (!got) reject(new Error('cancelled')); } }
+                });
+                rz.on('payment.failed', () => toast('Payment fail hui, dobara try karo'));
+                rz.open();
+            });
+            onSuccess(orderId, { paymentMethod: 'online' });
+        } catch (e) {
+            fail(e && e.message === 'cancelled' ? 'Payment cancel ho gayi. Order ' + orderId + ' unpaid hai.' : 'Payment poori nahi hui. Paisa kata ho to Order ' + orderId + ' dikhao.');
         }
     }
 
