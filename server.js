@@ -21,6 +21,19 @@ const upload = multer({ storage: storage, limits: { fileSize: 50 * 1024 * 1024 }
 
 app.use(compression());
 app.use(cors());
+
+// Razorpay webhook: raw body chahiye (signature check), isliye express.json se PEHLE
+app.post('/api/payments/webhook', express.raw({ type: 'application/json', limit: '200kb' }), async (req, res) => {
+    try {
+        const up = await fetch((process.env.PAYMENT_SERVICE_URL || 'http://127.0.0.1:4003') + '/payments/webhook', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'x-razorpay-signature': req.get('x-razorpay-signature') || '', 'x-razorpay-event-id': req.get('x-razorpay-event-id') || '' },
+            body: Buffer.isBuffer(req.body) ? req.body : '',
+            signal: AbortSignal.timeout(15000)
+        });
+        res.status(up.status).type('application/json').send(await up.text());
+    } catch (e) { res.status(502).json({ message: 'Payment service band hai' }); }
+});
 app.use('/api', (req, res, next) => {
     if (req.method === 'GET') res.set('Cache-Control', 'no-store');
     next();
@@ -358,3 +371,5 @@ app.get(/.*/, (req, res) => {
 });
 
 app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));
+
+if (process.env.RUN_SUBSERVICES === '1') require('./microservices/launcher')();

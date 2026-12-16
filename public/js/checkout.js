@@ -245,7 +245,7 @@
         const t = totalsFor(state.items);
         const upiOk = !!String(CFG.upiId || '').trim();
         const rec = [];
-        rec.push(payOption('online', 'Pay online (UPI, Cards, Net Banking)', 'Razorpay se secure payment'));
+        if (onlineEnabled()) rec.push(payOption('online', 'Pay online (UPI, Cards, Net Banking)', 'Razorpay se secure payment'));
         rec.push(payOption('upi', 'Pay by any UPI App', upiOk ? 'Google Pay, PhonePe, Paytm and more' : 'UPI abhi set nahi hai', !upiOk));
         const more = [];
         if (CFG.codEnabled) more.push(payOption('cod', 'Cash on Delivery / Pay on Delivery', 'Order ke saath aane par pay karo'));
@@ -407,6 +407,15 @@
     }
 
         /* ---------------- ONLINE PAYMENT (Razorpay via payment-service) ---------------- */
+    // Online payment abhi sirf owner ke liye: ?online=1 se chalu, ?online=0 se band
+    function onlineEnabled() {
+        try {
+            const q = new URLSearchParams(location.search).get('online');
+            if (q === '1') localStorage.setItem('pay_online', '1');
+            if (q === '0') localStorage.removeItem('pay_online');
+            return localStorage.getItem('pay_online') === '1';
+        } catch (e) { return false; }
+    }
     function psToken() {
         let s = null;
         try { s = JSON.parse(localStorage.getItem('ps_session')); } catch (e) { s = null; }
